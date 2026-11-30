@@ -99,6 +99,11 @@ def _synchronized(method):
 class UrlRegistry:
     """Registry for managing API versioning URLs."""
 
+    @staticmethod
+    def _owner_attribute_name() -> str:
+        """Return the stable private URLPattern registry ownership marker."""
+        return _registry_owner_attribute_name()
+
     _SOURCE_VERSION_ATTR = "_django_api_versioning_source_version"
     _ROUTE_VERSION_ATTR = "_django_api_versioning_route_version"
     _LOGICAL_ENDPOINT_ATTR = "_django_api_versioning_logical_endpoint"
