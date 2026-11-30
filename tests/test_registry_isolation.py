@@ -3,7 +3,7 @@
 import pytest
 from django.http import HttpResponse
 from django.test import RequestFactory
-from django.urls import clear_url_caches, resolve, path
+from django.urls import NoReverseMatch, clear_url_caches, resolve, path
 
 from django_api_versioning import endpoint, set_endpoint_lifecycle
 from django_api_versioning.exceptions import VersioningError
@@ -30,7 +30,8 @@ def test_endpoint_registration_and_reversal_are_registry_scoped():
     assert second.urlpatterns[0]._django_api_versioning_registry_owner is second
     assert first.reverse("shared", version=1) == "/api/v1/shared/"
     assert second.reverse("shared", version=1) == "/api/v1/shared/"
-    assert api_reverse("shared", version=1) != first.reverse("shared", version=1)
+    with pytest.raises(NoReverseMatch):
+        api_reverse("shared", version=1)
 
 
 def test_resolver_trace_selects_exact_pattern_owner_and_lifecycle_registry():
