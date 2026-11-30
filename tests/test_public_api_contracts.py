@@ -18,7 +18,6 @@ from django_api_versioning import (
     remove_endpoint,
     reverse,
     set_endpoint_lifecycle,
-    UrlRegistry,
     ver_range,
 )
 
