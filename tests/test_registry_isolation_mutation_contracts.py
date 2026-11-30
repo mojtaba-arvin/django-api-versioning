@@ -168,5 +168,5 @@ def test_transaction_rollback_clears_owner_markers_from_every_new_pattern():
 
     assert registry.urlpatterns == []
     assert all(
-        not hasattr(pattern, UrlRegistry._REGISTRY_OWNER_ATTR) for pattern in patterns
+        not hasattr(pattern, _registry_owner_attribute_name()) for pattern in patterns
     )
