@@ -400,9 +400,7 @@ def test_registry_transaction_rolls_back_only_new_owned_pattern_metadata(
 
     monkeypatch.setattr(custom, "register", fail_after_first_route)
 
-    with pytest.raises(
-        RuntimeError, match="late custom-registry registration failure"
-    ):
+    with pytest.raises(RuntimeError, match="late custom-registry registration failure"):
         _register_endpoint_view.__wrapped__(
             new_view,
             "new-resource/",
