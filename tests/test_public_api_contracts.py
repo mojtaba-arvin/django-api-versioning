@@ -18,8 +18,8 @@ from django_api_versioning import (
     remove_endpoint,
     reverse,
     set_endpoint_lifecycle,
-    ver_range,
     UrlRegistry,
+    ver_range,
 )
 
 # One categorized inventory owns all documented module-level imports.
