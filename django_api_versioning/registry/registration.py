@@ -147,7 +147,7 @@ def register_pattern(
     cannot drift between the two public facade methods.
     """
     route_key = str(pattern.pattern)
-    registered_owner = getattr(pattern, registry._REGISTRY_OWNER_ATTR, None)
+    registered_owner = getattr(pattern, registry._owner_attribute_name(), None)
     if registered_owner is not None and registered_owner is not registry:
         raise VersioningError(
             "A URLPattern instance cannot be registered with more than one UrlRegistry."
@@ -174,7 +174,7 @@ def register_pattern(
     ):
         return
 
-    setattr(pattern, registry._REGISTRY_OWNER_ATTR, registry)
+    setattr(pattern, registry._owner_attribute_name(), registry)
     setattr(pattern, registry._SOURCE_VERSION_ATTR, source_version)
     setattr(pattern, registry._ROUTE_VERSION_ATTR, route_version)
     if logical_endpoint is not None:
