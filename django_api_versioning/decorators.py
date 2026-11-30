@@ -213,10 +213,10 @@ def _register_endpoint_view(
         ]:
             if (
                 id(pattern) not in previous_pattern_ids | previous_removed_ids
-                and getattr(pattern, registry_instance._REGISTRY_OWNER_ATTR, None)
+                and getattr(pattern, registry_instance._owner_attribute_name(), None)
                 is registry_instance
             ):
-                delattr(pattern, registry_instance._REGISTRY_OWNER_ATTR)
+                delattr(pattern, registry_instance._owner_attribute_name())
         registry_instance.urlpatterns[:] = previous_urlpatterns
         registry_instance._removed_patterns.clear()
         registry_instance._removed_patterns.update(previous_removed_patterns)
