@@ -11,7 +11,6 @@ from django_api_versioning import UrlRegistry, endpoint, set_endpoint_lifecycle
 from django_api_versioning.exceptions import VersioningError
 from django_api_versioning.lifecycle import _get_endpoint_lifecycle_state
 from django_api_versioning.registry import registry
-
 from django_api_versioning.reverse import api_reverse
 from django_api_versioning.routers import VersionedRouter, VersionedRouterVersioning
 
