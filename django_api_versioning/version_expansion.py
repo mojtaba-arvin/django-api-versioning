@@ -25,7 +25,10 @@ def expand_version_declarations(
     if version is not None:
         if version < min_version:
             return [], [version]
-        return [(concrete, version) for concrete in range(version, max_version + 1)], []
+        declarations = [
+            (concrete, version) for concrete in range(version, max_version + 1)
+        ]
+        return declarations, []
 
     if versions is not None:
         skipped = [declared for declared in versions if declared < min_version]
