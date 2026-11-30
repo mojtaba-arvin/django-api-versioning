@@ -2,7 +2,8 @@ import json
 
 import pytest
 from django.http import HttpResponse, JsonResponse
-from django.test import Client, RequestFactory, override_settings
+from asgiref.sync import async_to_sync
+from django.test import AsyncClient, Client, RequestFactory, override_settings
 from django.urls import path
 
 from django_api_versioning.negotiation import (
@@ -874,3 +875,111 @@ def test_negotiated_path_preserves_literal_x_edges_in_custom_base_path():
 
     assert response.status_code == 200
     assert response.content == b"/Xapi/v2/X/orders/"
+
+
+
+def test_negotiation_path_state_is_consistent_through_downstream_middleware_and_return():
+    observed = {}
+
+    def view(request):
+        observed["view"] = (
+            request.path,
+            request.path_info,
+            request.META["PATH_INFO"],
+            request.original_path_info,
+        )
+        return HttpResponse("ok")
+
+    def downstream_middleware(get_response):
+        def middleware(request):
+            observed["middleware"] = (
+                request.path,
+                request.path_info,
+                request.META["PATH_INFO"],
+                request.original_path_info,
+            )
+            return get_response(request)
+
+        return middleware
+
+    request = RequestFactory().get("/api/orders/", HTTP_ACCEPT_VERSION="2")
+    downstream = downstream_middleware(view)
+    response = VersionNegotiationMiddleware(downstream)(request)
+
+    expected = (
+        "/api/v2/orders/",
+        "/api/v2/orders/",
+        "/api/v2/orders/",
+        "/api/orders/",
+    )
+    assert response.status_code == 200
+    assert observed == {"middleware": expected, "view": expected}
+    assert (request.path, request.path_info, request.META["PATH_INFO"]) == expected[:3]
+    assert request.original_path_info == expected[3]
+
+
+def test_negotiation_path_state_remains_explicit_after_downstream_exception():
+    request = RequestFactory().get("/api/orders/", HTTP_ACCEPT_VERSION="2")
+
+    def fail(_request):
+        raise RuntimeError("downstream failure")
+
+    with pytest.raises(RuntimeError, match="downstream failure"):
+        VersionNegotiationMiddleware(fail)(request)
+
+    assert request.original_path_info == "/api/orders/"
+    assert request.path == "/api/v2/orders/"
+    assert request.path_info == "/api/v2/orders/"
+    assert request.META["PATH_INFO"] == "/api/v2/orders/"
+
+
+def test_repeated_negotiation_middleware_instances_are_idempotent():
+    inner = VersionNegotiationMiddleware(
+        lambda request: HttpResponse(request.path_info)
+    )
+    outer = VersionNegotiationMiddleware(inner)
+    request = RequestFactory().get("/api/orders/", HTTP_ACCEPT_VERSION="2")
+
+    response = outer(request)
+
+    assert response.status_code == 200
+    assert response.content == b"/api/v2/orders/"
+    assert request.original_path_info == "/api/orders/"
+    assert request.api_version == 2
+    assert request.path_info == "/api/v2/orders/"
+    assert request.META["PATH_INFO"] == "/api/v2/orders/"
+
+
+def test_negotiation_middleware_is_explicitly_sync_capable_and_async_adapted():
+    assert VersionNegotiationMiddleware.sync_capable is True
+    assert VersionNegotiationMiddleware.async_capable is False
+
+    async def async_view(request):
+        return HttpResponse(request.path_info)
+
+    urlpatterns.append(path("api/v2/async-orders/", async_view))
+
+    @override_settings(
+        ROOT_URLCONF=__name__,
+        MIDDLEWARE=["django_api_versioning.negotiation.VersionNegotiationMiddleware"],
+        API_VERSIONING_SCHEME="header",
+        API_BASE_PATH="api/v{version}/",
+        API_UNVERSIONED_BASE_PATH="api/",
+        API_MIN_VERSION=1,
+        API_MAX_VERSION=2,
+        ALLOWED_HOSTS=["testserver"],
+    )
+    def run_request():
+        async def make_request():
+            return await AsyncClient().get(
+                "/api/async-orders/",
+                headers={"Accept-Version": "2"},
+            )
+
+        return async_to_sync(make_request)()
+
+    response = run_request()
+
+    assert response.status_code == 200
+    assert response.content == b"/api/v2/async-orders/"
+    assert "Accept-Version" in response["Vary"]
