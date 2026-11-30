@@ -32,12 +32,13 @@ Do not copy DRF examples using string identifiers such as `"v1"` or `"1.0"` into
 
 ## 2. Canonical imports and public API
 
-The package exposes `endpoint`, `remove_endpoint`, `set_endpoint_lifecycle`, `ver_range`, and `api_reverse` from its top-level namespace. The optional DRF integration is imported from `django_api_versioning.routers` so core Django users do not need DRF installed.
+The package exposes `endpoint`, `remove_endpoint`, `set_endpoint_lifecycle`, `ver_range`, `api_reverse`, and `UrlRegistry` from its top-level namespace. The optional DRF integration is imported from `django_api_versioning.routers` so core Django users do not need DRF installed.
 
 Use these public imports:
 
 ```python
 from django_api_versioning import (
+    UrlRegistry,
     endpoint,
     remove_endpoint,
     set_endpoint_lifecycle,
@@ -850,8 +851,7 @@ consumer URLconf:
 ```python
 from django.urls import include, path
 
-from django_api_versioning import endpoint, set_endpoint_lifecycle
-from django_api_versioning.registry import UrlRegistry
+from django_api_versioning import UrlRegistry, endpoint, set_endpoint_lifecycle
 
 orders_registry = UrlRegistry()
 
@@ -878,7 +878,7 @@ For DRF ViewSets, inject the same instance into the router and expose its
 version-namespaced URL patterns:
 
 ```python
-from django_api_versioning.registry import UrlRegistry
+from django_api_versioning import UrlRegistry
 from django_api_versioning.routers import VersionedRouter
 
 router_registry = UrlRegistry()
