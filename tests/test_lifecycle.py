@@ -961,7 +961,7 @@ def test_path_negotiation_and_lifecycle_share_exact_route_version():
     assert response["Deprecation"] == "@1735689600"
 
 
-def test_lifecycle_middleware_propagates_downstream_exception_without_response_processing():
+def test_lifecycle_exception_skips_response_processing():
     from django.test import override_settings
     from django.urls import resolve
 
