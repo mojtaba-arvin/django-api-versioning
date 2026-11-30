@@ -176,11 +176,12 @@ class UrlRegistry:
             list[tuple[URLPattern, dict[str, object]]], pattern_attributes
         )
         saved_ids = {id(pattern) for pattern, _ in saved_patterns}
+        # Only patterns introduced during this transaction can have acquired
+        # this registry's owner marker without appearing in the saved state.
         for pattern in current_patterns:
-            if (
-                id(pattern) not in saved_ids
-                and getattr(pattern, self._REGISTRY_OWNER_ATTR, None) is self
-            ):
+            if id(pattern) in saved_ids:
+                continue
+            if getattr(pattern, self._REGISTRY_OWNER_ATTR, None) is self:
                 delattr(pattern, self._REGISTRY_OWNER_ATTR)
         for pattern, attributes in saved_patterns:
             for attribute, value in attributes.items():
