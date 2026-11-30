@@ -159,6 +159,7 @@ class UrlRegistry:
             lifecycle,
             pattern_attributes,
         ) = state
+        current_patterns = [*self.urlpatterns, *self._removed_patterns.values()]
         self.urlpatterns[:] = cast(list[URLPattern], active)
         self._removal_boundaries.clear()
         self._removal_boundaries.update(cast(dict[str, set[int]], boundaries))
@@ -175,7 +176,7 @@ class UrlRegistry:
             list[tuple[URLPattern, dict[str, object]]], pattern_attributes
         )
         saved_ids = {id(pattern) for pattern, _ in saved_patterns}
-        for pattern in [*self.urlpatterns, *self._removed_patterns.values()]:
+        for pattern in current_patterns:
             if (
                 id(pattern) not in saved_ids
                 and getattr(pattern, self._REGISTRY_OWNER_ATTR, None) is self
