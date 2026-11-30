@@ -181,14 +181,19 @@ def _get_endpoint_lifecycle_state(
     if match is None:
         lifecycle = None
     else:
-        operation = registry.resolve_operation(
-            match,
-            request.method,
-            allow_unmapped_method=allow_unmapped_method,
+        matched_registry = registry.for_resolver_match(match)
+        operation = (
+            matched_registry.resolve_operation(
+                match,
+                request.method,
+                allow_unmapped_method=allow_unmapped_method,
+            )
+            if matched_registry is not None
+            else None
         )
         lifecycle = (
-            registry.get_endpoint_lifecycle(operation)
-            if operation is not None
+            matched_registry.get_endpoint_lifecycle(operation)
+            if matched_registry is not None and operation is not None
             else None
         )
 
@@ -221,8 +226,11 @@ def _extract_version(request: HttpRequest) -> int | None:
         # policy; identify the API version from the actual matched route.
         route = getattr(match, "route", None)
         if isinstance(route, str):
-            matched, route_version = registry.get_resolved_route_version_for_match(
-                match
+            matched_registry = registry.for_resolver_match(match)
+            matched, route_version = (
+                matched_registry.get_resolved_route_version_for_match(match)
+                if matched_registry is not None
+                else (False, None)
             )
             if matched:
                 return _coerce_version(route_version)
