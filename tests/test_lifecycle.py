@@ -914,3 +914,47 @@ def test_invalid_negotiated_version_is_ignored_without_raising():
     request.version = "3"
 
     assert _extract_version(request) == 3
+
+
+def test_path_negotiation_and_lifecycle_share_exact_route_version():
+    from django.test import override_settings
+    from django.urls import resolve
+
+    from django_api_versioning import UrlRegistry, endpoint
+    from django_api_versioning.negotiation import VersionNegotiationMiddleware
+
+    custom = UrlRegistry()
+
+    @endpoint("users/", versions=[2], registry=custom)
+    def users(request):
+        return HttpResponse("view")
+
+    def downstream(request):
+        # Simulate a later DRF/application version assignment. The exact
+        # package-owned route must remain authoritative for lifecycle policy.
+        request.version = "3"
+        request.resolver_match = resolve(
+            request.path_info, urlconf=tuple(custom.urlpatterns)
+        )
+        return HttpResponse("ok")
+
+    request = RequestFactory().get("/api/v2/users/")
+    with override_settings(
+        API_VERSIONING_SCHEME="path",
+        API_BASE_PATH="api/v{version}/",
+        API_MIN_VERSION=1,
+        API_MAX_VERSION=3,
+        API_VERSION_LIFECYCLE={
+            2: {
+                "status": "deprecated",
+                "deprecated_at": "2025-01-01T00:00:00Z",
+            }
+        },
+    ):
+        response = VersionNegotiationMiddleware(LifecycleMiddleware(downstream))(
+            request
+        )
+
+    assert request._django_api_version_negotiated is True
+    assert request.version == "3"
+    assert response["Deprecation"] == "@1735689600"
