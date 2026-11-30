@@ -34,7 +34,7 @@ Shared policy lives here; task procedures belong in skills and domain contracts 
 - Record repo URL, source SHA, package/Python/Django/DRF versions, commands, exit codes, and timestamp for compatibility evidence. Never mix commits or package versions.
 - `tox.ini` defines the configured compatibility matrix; it does not prove environments passed. Run `scripts/check_tox_workflow_matrix.py` when validating tox/Actions consistency, then inspect actual run results.
 - Run unit and integration pytest separately; integration settings live in `integration_test_project/pytest.ini`.
-- Run focused tests and `tox run -e lint` after the final Python edit and before commit; rerun lint after any later Python change. Report PASS, FAIL, and NOT RUN accurately.
+- Run focused tests and `tox run -e lint` (Flake8, Black, isort) after the final Python edit and before commit; rerun lint after later changes. Report PASS, FAIL, and NOT RUN accurately.
 - Verify wheel and sdist contents whenever package metadata, dependencies, package discovery, or build configuration changes. Repository docs, tests, integration project, and website must not leak into distributions.
 
 ## Efficient agent workflow
