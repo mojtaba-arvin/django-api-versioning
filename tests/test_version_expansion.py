@@ -70,6 +70,7 @@ def test_both_adapters_follow_the_same_expansion_contract(
             return Response([])
 
     if adapter == "decorator":
+
         def sample(request):
             return HttpResponse()
 
@@ -114,6 +115,7 @@ def test_adapters_keep_validation_at_their_boundary(
 
     with pytest.raises(error, match=message):
         if adapter == "decorator":
+
             def sample(request):
                 return HttpResponse()
 
