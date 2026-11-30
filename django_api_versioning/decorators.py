@@ -201,7 +201,9 @@ def _register_endpoint_view(
         )
     except Exception:
         previous_pattern_ids = {id(pattern) for pattern in previous_urlpatterns}
-        previous_removed_ids = {id(pattern) for pattern in previous_removed_patterns.values()}
+        previous_removed_ids = {
+            id(pattern) for pattern in previous_removed_patterns.values()
+        }
         for pattern in [
             *registry_instance.urlpatterns,
             *registry_instance._removed_patterns.values(),
