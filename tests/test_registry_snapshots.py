@@ -266,6 +266,7 @@ def test_concurrent_reader_observes_only_the_committed_transaction():
     }
     assert before.active_routes == ()
 
+
 def test_transaction_rollback_clears_owner_markers_from_all_new_patterns():
     route_registry = UrlRegistry()
     patterns = [
@@ -289,6 +290,7 @@ def test_transaction_rollback_clears_owner_markers_from_all_new_patterns():
         not hasattr(pattern, "_django_api_versioning_registry_owner")
         for pattern in patterns
     )
+
 
 def test_transaction_restores_existing_and_new_pattern_ownership_together():
     route_registry = UrlRegistry()
@@ -314,6 +316,7 @@ def test_transaction_restores_existing_and_new_pattern_ownership_together():
     assert route_registry.urlpatterns == [existing]
     assert getattr(existing, route_registry._SOURCE_VERSION_ATTR) == 1
     assert not hasattr(added, route_registry._owner_attribute_name())
+
 
 def test_transaction_snapshot_tracks_every_pattern_metadata_attribute():
     from django_api_versioning.registry import _PATTERN_STATE_ATTRIBUTES
