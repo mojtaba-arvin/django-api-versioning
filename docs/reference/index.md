@@ -60,6 +60,7 @@ Route-registration settings are read when the package settings and endpoint decl
 | `versions` | `None` | Explicit list of versions, or an inclusive list returned by `ver_range(start, end)`. |
 | `app_name` | `None` | Optional path segment prepended to `postfix`; it is not a Django URL namespace. |
 | `view_name` | `None` | Django URL pattern name used by `api_reverse()`. |
+| `registry` | `None` | Optional `UrlRegistry` instance. Defaults to the module-level compatibility registry. |
 
 Use exactly one of `version` and `versions`, or neither for an unversioned route.
 
@@ -244,12 +245,13 @@ exceptions, testing helpers, and the optional DRF/schema integrations) are
 classified and checked by the single executable inventory in
 [`tests/test_public_api_contracts.py`](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/tests/test_public_api_contracts.py).
 
-The `django_api_versioning.registry` facade and its submodules, route-state
-records and snapshots, resolver/projection functions, and other implementation
-helpers are internal. Their current importability does not make them stable
-consumer APIs. Do not depend on them from application code. A change to a
-documented import path requires an explicit compatibility and deprecation
-decision; optional integrations remain optional and raise actionable
+`UrlRegistry` is a stable root export for applications that need isolated route
+registries. The `django_api_versioning.registry` facade's internal submodules,
+route-state records and snapshots, resolver/projection functions, and other
+implementation helpers remain internal. Their current importability does not
+make them stable consumer APIs. Do not depend on them from application code. A
+change to a documented import path requires an explicit compatibility and
+deprecation decision; optional integrations remain optional and raise actionable
 `ImportError` messages when their dependencies are not installed.
 
 ## Exceptions
