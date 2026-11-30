@@ -10,6 +10,7 @@ from .exceptions import (
 )
 from .registry import registry
 from .settings import api_settings as settings
+from .version_expansion import expand_version_declarations
 
 logger = logging.getLogger(__name__)
 ViewT = TypeVar("ViewT", bound=Callable)
@@ -97,52 +98,34 @@ def _register_endpoint_routes(
     max_version: int,
 ) -> None:
     """Register all concrete versions selected by one endpoint declaration."""
-    if version is not None:
-        if version < min_version:
-            logger.warning(
-                "Endpoint %r is declared for version %d, but API_MIN_VERSION is %d. "
-                "No routes will be registered.",
-                postfix,
-                version,
-                min_version,
-            )
-            return
-        for ver in range(version, max_version + 1):
-            _register_endpoint_route(
-                postfix,
-                app_name_part,
-                view,
-                view_name,
-                ver,
-                source_version=version,
-            )
-    elif versions is not None:
-        for ver in versions:
-            if ver < min_version:
-                logger.warning(
-                    "Endpoint %r is declared for version %d, but API_MIN_VERSION is %d. "
-                    "Skipping this version.",
-                    postfix,
-                    ver,
-                    min_version,
-                )
-                continue
-            _register_endpoint_route(
-                postfix,
-                app_name_part,
-                view,
-                view_name,
-                ver,
-                source_version=ver,
-            )
-    else:
+    declarations, below_minimum = expand_version_declarations(
+        version, versions, min_version, max_version
+    )
+    if version is not None and below_minimum:
+        logger.warning(
+            "Endpoint %r is declared for version %d, but API_MIN_VERSION is %d. "
+            "No routes will be registered.",
+            postfix,
+            version,
+            min_version,
+        )
+        return
+    for skipped_version in below_minimum:
+        logger.warning(
+            "Endpoint %r is declared for version %d, but API_MIN_VERSION is %d. "
+            "Skipping this version.",
+            postfix,
+            skipped_version,
+            min_version,
+        )
+    for route_version, source_version in declarations:
         _register_endpoint_route(
             postfix,
             app_name_part,
             view,
             view_name,
-            None,
-            source_version=None,
+            route_version,
+            source_version=source_version,
         )
 
 
