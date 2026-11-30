@@ -1,0 +1,120 @@
+"""Contract tests for explicitly isolated UrlRegistry instances."""
+
+import pytest
+from django.http import HttpResponse
+from django.test import RequestFactory
+from django.urls import clear_url_caches, resolve, path
+
+from django_api_versioning import endpoint, set_endpoint_lifecycle
+from django_api_versioning.exceptions import VersioningError
+from django_api_versioning.registry import UrlRegistry, registry
+from django_api_versioning.reverse import api_reverse
+from django_api_versioning.routers import VersionedRouter, VersionedRouterVersioning
+
+
+def test_endpoint_registration_and_reversal_are_registry_scoped():
+    first = UrlRegistry()
+    second = UrlRegistry()
+
+    @endpoint("shared/", versions=[1], view_name="shared", registry=first)
+    def shared_view(request):
+        return HttpResponse("shared")
+
+    # The same callback can be registered independently in another registry.
+    endpoint("shared/", versions=[1], view_name="shared", registry=second)(shared_view)
+
+    assert len(first.urlpatterns) == 1
+    assert len(second.urlpatterns) == 1
+    assert first.urlpatterns[0] is not second.urlpatterns[0]
+    assert first.urlpatterns[0]._django_api_versioning_registry_owner is first
+    assert second.urlpatterns[0]._django_api_versioning_registry_owner is second
+    assert first.reverse("shared", version=1) == "/api/v1/shared/"
+    assert second.reverse("shared", version=1) == "/api/v1/shared/"
+    assert api_reverse("shared", version=1) != first.reverse("shared", version=1)
+
+
+def test_resolver_trace_selects_exact_pattern_owner_and_lifecycle_registry():
+    first = UrlRegistry()
+    second = UrlRegistry()
+
+    def shared_view(request):
+        return HttpResponse("shared")
+
+    endpoint("shared/", versions=[1], view_name="shared", registry=first)(shared_view)
+    endpoint("shared/", versions=[1], view_name="shared", registry=second)(shared_view)
+    set_endpoint_lifecycle(
+        "shared/",
+        version=1,
+        deprecated_at="2030-01-01T00:00:00Z",
+        registry=first,
+    )
+
+    clear_url_caches()
+    match = resolve("/api/v1/shared/", urlconf=list(first.urlpatterns))
+    assert first.for_resolver_match(match) is first
+    assert second.for_resolver_match(match) is first
+
+    operation = first.resolve_operation(
+        match,
+        "GET",
+        action_resolver=lambda callback, method, allow_unmapped: (True, None),
+    )
+    assert operation is not None
+    lifecycle = first.get_endpoint_lifecycle(operation)
+    assert lifecycle is not None
+    assert lifecycle.deprecated_at is not None
+    assert second.get_endpoint_lifecycle(operation) is None
+
+
+def test_urlpattern_cannot_be_owned_by_two_registries():
+    first = UrlRegistry()
+    second = UrlRegistry()
+
+    def view(request):
+        return HttpResponse("ok")
+
+    pattern = path("shared/", view, name="shared")
+    first.register_urlpattern(pattern, route_version=1, logical_endpoint="shared")
+
+    with pytest.raises(VersioningError, match="more than one UrlRegistry"):
+        second.register_urlpattern(pattern, route_version=1, logical_endpoint="shared")
+
+
+def test_registry_owner_attribute_is_rolled_back_with_failed_transaction():
+    custom = UrlRegistry()
+
+    def view(request):
+        return HttpResponse("ok")
+
+    pattern = path("rollback/", view, name="rollback")
+    with pytest.raises(RuntimeError, match="rollback"):
+        with custom.transaction():
+            custom.register_urlpattern(pattern, route_version=1)
+            raise RuntimeError("rollback")
+
+    assert custom.urlpatterns == []
+    assert not hasattr(pattern, "_django_api_versioning_registry_owner")
+
+
+def test_versioned_router_uses_its_explicit_registry():
+    from rest_framework.response import Response
+    from rest_framework.viewsets import ViewSet
+
+    class WidgetViewSet(ViewSet):
+        def list(self, request):
+            return Response({"ok": True})
+
+    custom = UrlRegistry()
+    router = VersionedRouter(registry=custom, use_regex_path=False)
+    router.register("widgets", WidgetViewSet, versions=[1], basename="widget")
+
+    assert custom.urlpatterns
+    assert registry.urlpatterns == []
+    patterns = router.urls
+    clear_url_caches()
+    match = resolve("/api/v1/widgets/", urlconf=patterns)
+
+    assert custom.for_resolver_match(match) is custom
+    assert VersionedRouterVersioning().determine_version(
+        type("Request", (), {"resolver_match": match})()
+    ) == "1"
