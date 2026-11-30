@@ -194,6 +194,18 @@ def _register_endpoint_view(
             registry_instance,
         )
     except Exception:
+        previous_pattern_ids = {id(pattern) for pattern in previous_urlpatterns}
+        previous_removed_ids = {id(pattern) for pattern in previous_removed_patterns.values()}
+        for pattern in [
+            *registry_instance.urlpatterns,
+            *registry_instance._removed_patterns.values(),
+        ]:
+            if (
+                id(pattern) not in previous_pattern_ids | previous_removed_ids
+                and getattr(pattern, registry_instance._REGISTRY_OWNER_ATTR, None)
+                is registry_instance
+            ):
+                delattr(pattern, registry_instance._REGISTRY_OWNER_ATTR)
         registry_instance.urlpatterns[:] = previous_urlpatterns
         registry_instance._removed_patterns.clear()
         registry_instance._removed_patterns.update(previous_removed_patterns)
