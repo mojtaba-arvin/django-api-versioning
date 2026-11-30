@@ -858,7 +858,9 @@ def test_external_matched_route_uses_negotiated_then_route_then_legacy_version()
 
     from django_api_versioning.lifecycle import _extract_version
 
-    external_view = lambda request: HttpResponse("external")
+    def external_view(request):
+        return HttpResponse("external")
+
     urlconf = (path("api/v3/external/", external_view),)
     request = RequestFactory().get("/api/v3/external/")
     request.resolver_match = resolve("/api/v3/external/", urlconf=urlconf)
@@ -884,3 +886,31 @@ def test_unresolved_request_prefers_marked_negotiation_over_legacy_version():
     request.api_version = 4
 
     assert _extract_version(request) == 4
+
+
+def test_external_route_without_api_version_retains_request_version_fallback():
+    from django.urls import path, resolve
+
+    from django_api_versioning.lifecycle import _extract_version
+
+    def external_view(request):
+        return HttpResponse("external")
+
+    urlconf = (path("documents/", external_view),)
+    request = RequestFactory().get("/documents/")
+    request.resolver_match = resolve("/documents/", urlconf=urlconf)
+    request.version = 5
+
+    assert _extract_version(request) == 5
+
+
+def test_invalid_negotiated_version_is_ignored_without_raising():
+    from django_api_versioning.lifecycle import _extract_version
+
+    request = RequestFactory().get("/api/v2/missing/")
+    request._django_api_version_negotiated = True
+    request.api_version = True
+    request.requested_api_version = 2.5
+    request.version = "3"
+
+    assert _extract_version(request) == 3
