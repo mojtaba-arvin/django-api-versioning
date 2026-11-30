@@ -3,7 +3,7 @@
 import pytest
 from django.http import HttpResponse
 from django.test import RequestFactory
-from django.urls import NoReverseMatch, clear_url_caches, resolve, path
+from django.urls import NoReverseMatch, clear_url_caches, path, resolve
 
 from django_api_versioning import endpoint, set_endpoint_lifecycle
 from django_api_versioning.exceptions import VersioningError
