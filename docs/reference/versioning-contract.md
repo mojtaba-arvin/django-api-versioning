@@ -616,9 +616,15 @@ Settings validation requires `deprecated_at` for deprecated versions and rejects
 
 A `retired` version whose sunset date is still in the future is still served. Its responses carry the `Sunset` header, and also the `Deprecation` header when `deprecated_at` is configured; unlike for `deprecated` versions, a missing `deprecated_at` is not logged as a problem. `active` and unknown versions never receive lifecycle headers.
 
-This is a version-wide policy. For a resolved request, the middleware uses Django's actual resolver match and the registered route metadata, including the full route contributed by parent URL includes. A parent path that happens to contain another API-like version segment cannot override the version of the child endpoint that Django selected.
+This is a version-wide policy. Version selection distinguishes middleware negotiation, the exact resolved route, and compatibility fallbacks:
 
-For a request that does not resolve to a view, the middleware retains path-based lifecycle behavior only when the configured API base path identifies exactly one distinct version. If an unresolved path contains multiple different version segments, the version is ambiguous and the middleware does not guess; the unresolved request remains a 404 rather than receiving a potentially incorrect 410. A resolved view's own 404 response still receives the matched version's lifecycle headers.
+- **Package-owned resolved route:** the exact URLPattern's owning `UrlRegistry` and route metadata are authoritative. An explicitly unversioned package route is an authoritative no-version result; it does not inherit a version from a parent include, negotiation marker, or generic `request.version`.
+- **External resolved route:** use a version explicitly marked by `VersionNegotiationMiddleware` first; otherwise use one unambiguous version in Django's resolved route string; otherwise retain a valid generic `request.version` supplied by DRF or application code. A path fallback is considered only when those sources do not identify a version.
+- **Unresolved request:** use the middleware-marked negotiated version, then the valid generic `request.version` compatibility fallback, then a conservative path fallback only when the configured API base path identifies exactly one distinct version.
+
+The middleware records negotiated provenance for path, header, query, and hostname selection. A path or transport negotiation marker never overrides exact package-owned route metadata. Booleans, floats, malformed values, arbitrary resolver kwargs, and ambiguous paths are not API versions. A parent path that happens to contain another API-like version segment cannot override the version of the child endpoint that Django selected.
+
+For an unresolved path with multiple different version segments, the version is ambiguous and the middleware does not guess; the unresolved request remains a 404 rather than receiving a potentially incorrect 410. A resolved view's own 404 response still receives the matched version's lifecycle headers.
 
 The middleware does not generate migration links or resource-specific successor URLs; applications must provide those when needed.
 
