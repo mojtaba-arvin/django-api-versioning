@@ -9,6 +9,8 @@ from .exceptions import (
     VersionTypeError,
 )
 from .registry import UrlRegistry, registry as default_registry
+
+registry = default_registry
 from .settings import api_settings as settings
 from .version_expansion import expand_version_declarations
 
@@ -82,7 +84,7 @@ def _register_endpoint_route(
     view_name: str | None,
     version: int | None,
     source_version: int | None,
-    registry_instance: UrlRegistry,
+    registry_instance: UrlRegistry = default_registry,
 ) -> None:
     """Register one concrete route for an endpoint declaration."""
     base_path = (
@@ -108,7 +110,7 @@ def _register_endpoint_routes(
     versions: list[int] | None,
     min_version: int,
     max_version: int,
-    registry_instance: UrlRegistry,
+    registry_instance: UrlRegistry = default_registry,
 ) -> None:
     """Register all concrete versions selected by one endpoint declaration."""
     declarations, below_minimum = expand_version_declarations(
@@ -151,7 +153,7 @@ def _register_endpoint_view(
     versions: list[int] | None,
     app_name: str | None,
     view_name: str | None,
-    registry_instance: UrlRegistry,
+    registry_instance: UrlRegistry = default_registry,
 ) -> None:
     """Register an endpoint view atomically and attach schema identity."""
     min_version: int = settings.API_MIN_VERSION
