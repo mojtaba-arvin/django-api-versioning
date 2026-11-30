@@ -57,7 +57,6 @@ IMPORT_CATEGORIES = {
     },
     "internal": (
         "django_api_versioning.registry",
-        "django_api_versioning.registry.UrlRegistry",
         "django_api_versioning.route_state",
         "django_api_versioning.route_state.RouteRecord",
         "django_api_versioning.route_state.LifecycleRecord",
@@ -86,6 +85,7 @@ def test_package_root_exports_the_complete_stable_public_api():
         "set_endpoint_lifecycle",
         "ver_range",
         "api_reverse",
+        "UrlRegistry",
     ]
 
     assert django_api_versioning.__all__ == expected
@@ -102,6 +102,7 @@ def test_package_root_exports_the_complete_stable_public_api():
     )
     assert django_api_versioning.ver_range is decorators.ver_range is ver_range
     assert django_api_versioning.api_reverse is reverse.api_reverse is api_reverse
+    assert django_api_versioning.UrlRegistry is UrlRegistry
 
 
 def test_categorized_module_imports_are_available_and_internal_paths_are_excluded():
@@ -171,6 +172,7 @@ assert django_api_versioning.__all__ == [
     "set_endpoint_lifecycle",
     "ver_range",
     "api_reverse",
+    "UrlRegistry",
 ]
 assert registry is not None
 assert "django_api_versioning.routers" not in sys.modules
