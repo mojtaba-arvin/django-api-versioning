@@ -18,6 +18,9 @@ from .exceptions import (
     VersionTypeError,
 )
 from .registry import UrlRegistry, registry as default_registry
+
+# Backwards-compatible module attribute used by existing integrations and tests.
+registry = default_registry
 from .registry.resolution import OPERATION_ACTION_RESOLVER_ATTR
 from .registry.router import resolve_drf_operation_action
 from .reverse import format_negotiated_url
