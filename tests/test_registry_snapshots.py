@@ -330,14 +330,11 @@ def test_transaction_snapshot_tracks_every_pattern_metadata_attribute():
     from django_api_versioning.registry import _PATTERN_STATE_ATTRIBUTES
 
     assert set(_PATTERN_STATE_ATTRIBUTES) == {
-        route_registry_attribute
-        for route_registry_attribute in (
-            UrlRegistry._SOURCE_VERSION_ATTR,
-            UrlRegistry._ROUTE_VERSION_ATTR,
-            UrlRegistry._LOGICAL_ENDPOINT_ATTR,
-            UrlRegistry._ROUTER_OWNER_ATTR,
-            UrlRegistry._ROUTER_PREFIX_ATTR,
-            UrlRegistry._ROUTER_TRAILING_SLASH_ATTR,
-            UrlRegistry._owner_attribute_name(),
-        )
+        "_django_api_versioning_source_version",
+        "_django_api_versioning_route_version",
+        "_django_api_versioning_logical_endpoint",
+        "_django_api_versioning_router_owner",
+        "_django_api_versioning_router_prefix",
+        "_django_api_versioning_router_trailing_slash",
+        "_django_api_versioning_registry_owner",
     }
