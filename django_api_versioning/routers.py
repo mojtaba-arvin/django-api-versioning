@@ -81,6 +81,8 @@ class VersionedRouter:
             raise TypeError("trailing_slash must be a bool.")
         if not isinstance(use_regex_path, bool):
             raise TypeError("use_regex_path must be a bool.")
+        if registry is not None and not isinstance(registry, UrlRegistry):
+            raise TypeError("registry must be a UrlRegistry instance or None.")
 
         self.registry = registry or default_registry
         self.trailing_slash = trailing_slash
