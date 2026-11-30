@@ -902,12 +902,16 @@ def test_negotiated_path_state_is_consistent_across_dispatch():
 
         return middleware
 
-    request = RequestFactory().get("/api/orders/", HTTP_ACCEPT_VERSION="2")
+    request = RequestFactory().get(
+        "/api/orders/",
+        SCRIPT_NAME="/gateway",
+        HTTP_ACCEPT_VERSION="2",
+    )
     downstream = downstream_middleware(view)
     response = VersionNegotiationMiddleware(downstream)(request)
 
     expected = (
-        "/api/v2/orders/",
+        "/gateway/api/v2/orders/",
         "/api/v2/orders/",
         "/api/v2/orders/",
         "/api/orders/",
