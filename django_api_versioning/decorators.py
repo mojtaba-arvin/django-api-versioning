@@ -8,7 +8,8 @@ from .exceptions import (
     VersionRangeError,
     VersionTypeError,
 )
-from .registry import UrlRegistry, registry as default_registry
+from .registry import UrlRegistry
+from .registry import registry as default_registry
 from .settings import api_settings as settings
 from .version_expansion import expand_version_declarations
 
