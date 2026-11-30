@@ -46,6 +46,13 @@ _MUTATING_METHODS = frozenset(
     }
 )
 _MISSING_ATTRIBUTE = object()
+
+
+def _registry_owner_attribute_name() -> str:
+    """Return the stable private URLPattern registry ownership marker."""
+    return "_django_api_versioning_registry_owner"
+
+
 _PATTERN_STATE_ATTRIBUTES = (
     "_django_api_versioning_source_version",
     "_django_api_versioning_route_version",
@@ -53,7 +60,7 @@ _PATTERN_STATE_ATTRIBUTES = (
     "_django_api_versioning_router_owner",
     "_django_api_versioning_router_prefix",
     "_django_api_versioning_router_trailing_slash",
-    "_django_api_versioning_registry_owner",
+    _registry_owner_attribute_name(),
 )
 
 
@@ -98,7 +105,6 @@ class UrlRegistry:
     _ROUTER_OWNER_ATTR = "_django_api_versioning_router_owner"
     _ROUTER_PREFIX_ATTR = "_django_api_versioning_router_prefix"
     _ROUTER_TRAILING_SLASH_ATTR = "_django_api_versioning_router_trailing_slash"
-    _REGISTRY_OWNER_ATTR = "_django_api_versioning_registry_owner"
 
     def __init__(self) -> None:
         self._lock = RLock()
@@ -181,8 +187,8 @@ class UrlRegistry:
         for pattern in current_patterns:
             if id(pattern) in saved_ids:
                 continue
-            if getattr(pattern, self._REGISTRY_OWNER_ATTR, None) is self:
-                delattr(pattern, self._REGISTRY_OWNER_ATTR)
+            if getattr(pattern, _registry_owner_attribute_name(), None) is self:
+                delattr(pattern, _registry_owner_attribute_name())
         for pattern, attributes in saved_patterns:
             for attribute, value in attributes.items():
                 if value is _MISSING_ATTRIBUTE:
@@ -466,7 +472,7 @@ class UrlRegistry:
                 or not resolved_route_match_length(route, str(pattern.pattern))
             ):
                 continue
-            owner = getattr(pattern, self._REGISTRY_OWNER_ATTR, None)
+            owner = getattr(pattern, _registry_owner_attribute_name(), None)
             if owner is not None:
                 owners[id(owner)] = owner
 
