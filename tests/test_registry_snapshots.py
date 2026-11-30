@@ -10,13 +10,11 @@ from django.urls import path
 
 from django_api_versioning.registry import UrlRegistry, registry
 
-
 def _view_factory(marker):
     def view(request):
         return marker
 
     return view
-
 
 def test_snapshot_is_deeply_immutable_and_old_generations_remain_stable():
     route_registry = UrlRegistry()
@@ -80,7 +78,6 @@ def test_snapshot_is_deeply_immutable_and_old_generations_remain_stable():
     assert len(removed.active_routes) == 1
     assert len(removed.removed_routes) == 1
 
-
 def test_failed_transaction_restores_state_without_publishing_a_snapshot():
     route_registry = UrlRegistry()
     before = route_registry.current_snapshot
@@ -99,7 +96,6 @@ def test_failed_transaction_restores_state_without_publishing_a_snapshot():
     assert route_registry.urlpatterns == []
     assert route_registry.current_snapshot is before
     assert route_registry.current_snapshot.generation == before.generation
-
 
 def test_successful_multi_operation_transaction_publishes_once():
     route_registry = UrlRegistry()
@@ -128,7 +124,6 @@ def test_successful_multi_operation_transaction_publishes_once():
         "first",
         "second",
     }
-
 
 def test_reloading_a_urlconf_replaces_the_declaration_without_duplicates(
     tmp_path, monkeypatch
@@ -167,7 +162,6 @@ def test_reloading_a_urlconf_replaces_the_declaration_without_duplicates(
         registry.clear()
         sys.modules.pop(module_name, None)
 
-
 def test_snapshot_includes_removal_boundaries_without_existing_routes():
     route_registry = UrlRegistry()
     before = route_registry.current_snapshot
@@ -194,7 +188,6 @@ def test_snapshot_includes_removal_boundaries_without_existing_routes():
     assert route_registry.current_snapshot.removal_boundaries == (boundary,)
     assert route_registry.current_snapshot.active_routes == ()
     assert len(route_registry.current_snapshot.removed_routes) == 1
-
 
 def test_failed_transaction_restores_metadata_on_existing_urlpattern():
     route_registry = UrlRegistry()
@@ -225,7 +218,6 @@ def test_failed_transaction_restores_metadata_on_existing_urlpattern():
         getattr(original_pattern, route_registry._LOGICAL_ENDPOINT_ATTR) == "existing"
     )
     assert route_registry.current_snapshot is before
-
 
 def test_concurrent_reader_observes_only_the_committed_transaction():
     route_registry = UrlRegistry()
@@ -274,8 +266,6 @@ def test_concurrent_reader_observes_only_the_committed_transaction():
     }
     assert before.active_routes == ()
 
-
-
 def test_transaction_rollback_clears_owner_markers_from_all_new_patterns():
     route_registry = UrlRegistry()
     patterns = [
@@ -299,8 +289,6 @@ def test_transaction_rollback_clears_owner_markers_from_all_new_patterns():
         not hasattr(pattern, "_django_api_versioning_registry_owner")
         for pattern in patterns
     )
-
-
 
 def test_transaction_restores_existing_and_new_pattern_ownership_together():
     route_registry = UrlRegistry()
@@ -326,7 +314,6 @@ def test_transaction_restores_existing_and_new_pattern_ownership_together():
     assert route_registry.urlpatterns == [existing]
     assert getattr(existing, route_registry._SOURCE_VERSION_ATTR) == 1
     assert not hasattr(added, route_registry._owner_attribute_name())
-
 
 def test_transaction_snapshot_tracks_every_pattern_metadata_attribute():
     from django_api_versioning.registry import _PATTERN_STATE_ATTRIBUTES
