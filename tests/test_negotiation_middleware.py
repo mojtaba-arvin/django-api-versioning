@@ -877,7 +877,6 @@ def test_negotiated_path_preserves_literal_x_edges_in_custom_base_path():
     assert response.content == b"/Xapi/v2/X/orders/"
 
 
-
 @override_settings(
     API_VERSIONING_SCHEME="header",
     API_BASE_PATH="api/v{version}/",
