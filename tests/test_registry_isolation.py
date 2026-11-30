@@ -8,7 +8,7 @@ from django.urls import NoReverseMatch, clear_url_caches, path, resolve
 from django_api_versioning import UrlRegistry, endpoint, set_endpoint_lifecycle
 from django_api_versioning.exceptions import VersioningError
 from django_api_versioning.lifecycle import _get_endpoint_lifecycle_state
-from django_api_versioning.registry import registry
+from django_api_versioning.registry import _PATTERN_STATE_ATTRIBUTES, registry
 from django_api_versioning.reverse import api_reverse
 from django_api_versioning.routers import VersionedRouter, VersionedRouterVersioning
 
@@ -132,4 +132,16 @@ def test_versioned_router_uses_its_explicit_registry():
             type("Request", (), {"resolver_match": match})()
         )
         == "1"
+    )
+
+
+def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
+    assert _PATTERN_STATE_ATTRIBUTES == (
+        "_django_api_versioning_source_version",
+        "_django_api_versioning_route_version",
+        "_django_api_versioning_logical_endpoint",
+        "_django_api_versioning_router_owner",
+        "_django_api_versioning_router_prefix",
+        "_django_api_versioning_router_trailing_slash",
+        "_django_api_versioning_registry_owner",
     )
