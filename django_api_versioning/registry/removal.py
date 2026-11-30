@@ -12,6 +12,9 @@ from ..settings import api_settings
 
 def clear(registry):
     """Clear active routes and all removal/lifecycle declarations."""
+    for pattern in [*registry.urlpatterns, *registry._removed_patterns.values()]:
+        if getattr(pattern, registry._REGISTRY_OWNER_ATTR, None) is registry:
+            delattr(pattern, registry._REGISTRY_OWNER_ATTR)
     registry.urlpatterns.clear()
     registry._removal_boundaries.clear()
     registry._router_removal_boundaries.clear()
