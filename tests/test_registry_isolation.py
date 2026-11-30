@@ -5,10 +5,10 @@ from django.http import HttpResponse
 from django.test import RequestFactory
 from django.urls import NoReverseMatch, clear_url_caches, path, resolve
 
-from django_api_versioning import endpoint, set_endpoint_lifecycle
+from django_api_versioning import UrlRegistry, endpoint, set_endpoint_lifecycle
 from django_api_versioning.exceptions import VersioningError
 from django_api_versioning.lifecycle import _get_endpoint_lifecycle_state
-from django_api_versioning.registry import UrlRegistry, registry
+from django_api_versioning.registry import registry
 from django_api_versioning.reverse import api_reverse
 from django_api_versioning.routers import VersionedRouter, VersionedRouterVersioning
 
@@ -52,8 +52,8 @@ def test_resolver_trace_selects_exact_pattern_owner_and_lifecycle_registry():
     )
 
     clear_url_caches()
-    match_first = resolve("/api/v1/shared/", urlconf=list(first.urlpatterns))
-    match_second = resolve("/api/v1/other/", urlconf=list(second.urlpatterns))
+    match_first = resolve("/api/v1/shared/", urlconf=tuple(first.urlpatterns))
+    match_second = resolve("/api/v1/other/", urlconf=tuple(second.urlpatterns))
     assert first.for_resolver_match(match_first) is first
     assert second.for_resolver_match(match_first) is first
     assert first.for_resolver_match(match_second) is second
@@ -124,7 +124,7 @@ def test_versioned_router_uses_its_explicit_registry():
     assert registry.urlpatterns == []
     patterns = router.urls
     clear_url_caches()
-    match = resolve("/api/v1/widgets/", urlconf=patterns)
+    match = resolve("/api/v1/widgets/", urlconf=tuple(patterns))
 
     assert custom.for_resolver_match(match) is custom
     assert VersionedRouterVersioning().determine_version(
