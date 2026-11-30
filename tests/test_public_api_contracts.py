@@ -19,6 +19,7 @@ from django_api_versioning import (
     reverse,
     set_endpoint_lifecycle,
     ver_range,
+    UrlRegistry,
 )
 
 # One categorized inventory owns all documented module-level imports.
