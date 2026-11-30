@@ -394,7 +394,7 @@ def test_registry_transaction_rolls_back_only_new_owned_pattern_metadata(
         setattr(pattern, custom._SOURCE_VERSION_ATTR, source_version)
         setattr(pattern, custom._ROUTE_VERSION_ATTR, route_version)
         setattr(pattern, custom._LOGICAL_ENDPOINT_ATTR, logical_endpoint)
-        setattr(pattern, custom._REGISTRY_OWNER_ATTR, custom)
+        setattr(pattern, custom._owner_attribute_name(), custom)
         custom.urlpatterns.append(pattern)
         created_patterns.append(pattern)
 
@@ -411,7 +411,7 @@ def test_registry_transaction_rolls_back_only_new_owned_pattern_metadata(
             registry_instance=custom,
         )
 
-    owner_attribute = custom._REGISTRY_OWNER_ATTR
+    owner_attribute = custom._owner_attribute_name()
     assert calls == 2
     assert custom.urlpatterns == [previous_active]
     assert list(custom._removed_patterns.values()) == [previous_removed]
