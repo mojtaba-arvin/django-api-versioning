@@ -959,3 +959,48 @@ def test_path_negotiation_and_lifecycle_share_exact_route_version():
     assert request._django_api_version_negotiated is True
     assert request.version == "3"
     assert response["Deprecation"] == "@1735689600"
+
+
+def test_lifecycle_middleware_propagates_downstream_exception_without_response_processing():
+    from django.urls import resolve
+
+    from django_api_versioning import UrlRegistry, endpoint
+
+    custom = UrlRegistry()
+
+    @endpoint("users/", versions=[2], registry=custom)
+    def users(request):
+        return HttpResponse("ok")
+
+    request = RequestFactory().get("/api/v2/users/")
+    request.resolver_match = resolve(
+        "/api/v2/users/", urlconf=tuple(custom.urlpatterns)
+    )
+    response_processing = []
+
+    def fail(_request):
+        raise RuntimeError("downstream view failed")
+
+    middleware = LifecycleMiddleware(fail)
+    original_process_response = middleware.process_response
+
+    def observe_response(current_request, response):
+        response_processing.append(True)
+        return original_process_response(current_request, response)
+
+    middleware.process_response = observe_response
+
+    with override_settings(
+        API_VERSION_LIFECYCLE={
+            2: {
+                "status": "deprecated",
+                "deprecated_at": "2025-01-01T00:00:00Z",
+            }
+        }
+    ):
+        assert middleware.process_view(request, fail, [], {}) is None
+        with pytest.raises(RuntimeError, match="downstream view failed"):
+            middleware(request)
+
+    assert request._django_api_version_lifecycle_state[0] == 2
+    assert response_processing == []
