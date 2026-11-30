@@ -219,9 +219,15 @@ SYMBOLS = {
 # Single lines located by exact text. If upstream changes, generation fails
 # instead of pointing at the wrong line.
 LINES = {
-    "segment_loop": ("decorators.py", "for ver in range(version, max_version + 1):"),
-    "explicit_loop": ("decorators.py", "for ver in versions:"),
-    "below_min_return": ("decorators.py", "                continue"),
+    "segment_loop": (
+        "version_expansion.py",
+        "for concrete in range(version, max_version + 1)",
+    ),
+    "explicit_loop": (
+        "version_expansion.py",
+        "(declared, declared) for declared in versions if declared >= min_version",
+    ),
+    "below_min_return": ("version_expansion.py", "return [], [version]"),
     "below_min_warning": ("decorators.py", '"No routes will be registered."'),
     "newer_wins": (
         "registry/registration.py",
