@@ -279,7 +279,12 @@ def test_registry_transaction_uses_public_registry_keyword(monkeypatch):
 
     monkeypatch.setattr(custom, "transaction", tracked_transaction)
 
-    set_endpoint_lifecycle("custom-endpoint/", version=2, registry=custom)
+    set_endpoint_lifecycle(
+        "custom-endpoint/",
+        version=2,
+        deprecated_at="2030-01-01T00:00:00Z",
+        registry=custom,
+    )
 
     assert events == ["enter", "exit"]
     assert custom._endpoint_lifecycle
