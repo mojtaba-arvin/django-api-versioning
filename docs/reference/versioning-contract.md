@@ -82,6 +82,7 @@ endpoint(
     versions: list[int] | None = None,
     app_name: str | None = None,
     view_name: str | None = None,
+    registry: UrlRegistry | None = None,
 )
 ```
 
@@ -92,6 +93,7 @@ Arguments:
 - `versions`: Explicit list of versions for which the endpoint is registered.
 - `app_name`: Optional path segment prepended to `postfix`.
 - `view_name`: Optional Django URL pattern name used by `api_reverse()`.
+- `registry`: Optional `UrlRegistry` instance; defaults to the module-level compatibility registry.
 
 The decorator does not accept `path`, `forward`, or `backward` keyword arguments.
 
