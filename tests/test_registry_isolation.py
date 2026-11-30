@@ -7,6 +7,7 @@ from django.urls import NoReverseMatch, clear_url_caches, resolve, path
 
 from django_api_versioning import endpoint, set_endpoint_lifecycle
 from django_api_versioning.exceptions import VersioningError
+from django_api_versioning.lifecycle import _get_endpoint_lifecycle_state
 from django_api_versioning.registry import UrlRegistry, registry
 from django_api_versioning.reverse import api_reverse
 from django_api_versioning.routers import VersionedRouter, VersionedRouterVersioning
@@ -51,20 +52,29 @@ def test_resolver_trace_selects_exact_pattern_owner_and_lifecycle_registry():
     )
 
     clear_url_caches()
-    match = resolve("/api/v1/shared/", urlconf=list(first.urlpatterns))
-    assert first.for_resolver_match(match) is first
-    assert second.for_resolver_match(match) is first
+    match_first = resolve("/api/v1/shared/", urlconf=list(first.urlpatterns))
+    match_second = resolve("/api/v1/shared/", urlconf=list(second.urlpatterns))
+    assert first.for_resolver_match(match_first) is first
+    assert second.for_resolver_match(match_first) is first
+    assert first.for_resolver_match(match_second) is second
+    assert second.for_resolver_match(match_second) is second
 
-    operation = first.resolve_operation(
-        match,
-        "GET",
-        action_resolver=lambda callback, method, allow_unmapped: (True, None),
-    )
-    assert operation is not None
-    lifecycle = first.get_endpoint_lifecycle(operation)
+    request = RequestFactory().get("/api/v1/shared/")
+    request.resolver_match = match_first
+    lifecycle = _get_endpoint_lifecycle_state(request)
     assert lifecycle is not None
     assert lifecycle.deprecated_at is not None
-    assert second.get_endpoint_lifecycle(operation) is None
+
+    first_snapshot = first.current_snapshot
+    second_snapshot = second.current_snapshot
+    from django_api_versioning import remove_endpoint
+
+    remove_endpoint("shared/", from_version=1, registry=first)
+    assert first.urlpatterns == []
+    assert second.urlpatterns[0] is not None
+    assert first.current_snapshot.generation > first_snapshot.generation
+    assert second.current_snapshot == second_snapshot
+    assert second.reverse("shared", version=1) == "/api/v1/shared/"
 
 
 def test_urlpattern_cannot_be_owned_by_two_registries():
