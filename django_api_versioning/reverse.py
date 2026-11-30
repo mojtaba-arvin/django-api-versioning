@@ -106,8 +106,18 @@ def api_reverse(
     version: int | None = None,
     **kwargs: Any,
 ) -> str:
+    """Reverse a versioned URL using the compatibility default registry."""
+    return _api_reverse(registry, view_name, version=version, **kwargs)
+
+
+def _api_reverse(
+    registry_instance,
+    view_name: str,
+    version: int | None = None,
+    **kwargs: Any,
+) -> str:
     """
-    Reverse a versioned URL explicitly.
+    Reverse a versioned URL explicitly within one registry instance.
 
     - ``version=N``: return the URL registered for exactly version N.
     - ``version=None``: if exactly one version is registered for ``view_name``,
@@ -119,7 +129,7 @@ def api_reverse(
         raise VersionTypeError("Version must be an integer.")
 
     matches = []
-    for pattern in registry.urlpatterns:
+    for pattern in registry_instance.urlpatterns:
         if pattern.name != view_name:
             continue
         route_version = getattr(pattern, "_django_api_versioning_route_version", None)
