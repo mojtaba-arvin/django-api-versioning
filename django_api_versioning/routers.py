@@ -395,8 +395,8 @@ class VersionedRouter:
             registrations.append((method, mapped_action))
         return registrations
 
-    @staticmethod
     def _register_lifecycle_methods(
+        self,
         logical_endpoint: str,
         version: int,
         registrations: list[tuple[str, str]],
