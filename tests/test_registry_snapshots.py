@@ -299,3 +299,47 @@ def test_transaction_rollback_clears_owner_markers_from_all_new_patterns():
         not hasattr(pattern, "_django_api_versioning_registry_owner")
         for pattern in patterns
     )
+
+
+
+def test_transaction_restores_existing_and_new_pattern_ownership_together():
+    route_registry = UrlRegistry()
+    existing = path("api/v1/existing/", _view_factory("existing"), name="existing")
+    added = path("api/v2/added/", _view_factory("added"), name="added")
+    route_registry.register_urlpattern(
+        existing,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="existing",
+    )
+
+    with pytest.raises(RuntimeError, match="rollback mixed patterns"):
+        with route_registry.transaction():
+            route_registry.register_urlpattern(
+                added,
+                source_version=2,
+                route_version=2,
+                logical_endpoint="added",
+            )
+            raise RuntimeError("rollback mixed patterns")
+
+    assert route_registry.urlpatterns == [existing]
+    assert getattr(existing, route_registry._SOURCE_VERSION_ATTR) == 1
+    assert not hasattr(added, route_registry._owner_attribute_name())
+
+
+def test_transaction_snapshot_tracks_every_pattern_metadata_attribute():
+    from django_api_versioning.registry import _PATTERN_STATE_ATTRIBUTES
+
+    assert set(_PATTERN_STATE_ATTRIBUTES) == {
+        route_registry_attribute
+        for route_registry_attribute in (
+            UrlRegistry._SOURCE_VERSION_ATTR,
+            UrlRegistry._ROUTE_VERSION_ATTR,
+            UrlRegistry._LOGICAL_ENDPOINT_ATTR,
+            UrlRegistry._ROUTER_OWNER_ATTR,
+            UrlRegistry._ROUTER_PREFIX_ATTR,
+            UrlRegistry._ROUTER_TRAILING_SLASH_ATTR,
+            UrlRegistry._owner_attribute_name(),
+        )
+    }
