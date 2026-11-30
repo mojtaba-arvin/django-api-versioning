@@ -30,7 +30,7 @@ def test_endpoint_registration_and_reversal_are_registry_scoped():
     assert first.urlpatterns[0]._django_api_versioning_registry_owner is first
     assert second.urlpatterns[0]._django_api_versioning_registry_owner is second
     assert first.reverse("shared", version=1) == "/api/v1/shared/"
-    assert second.reverse("other", version=1) == "/api/v1/other/"
+    assert second.reverse("shared", version=1) == "/api/v1/shared/"
     with pytest.raises(NoReverseMatch):
         api_reverse("shared", version=1)
 
@@ -71,10 +71,11 @@ def test_resolver_trace_selects_exact_pattern_owner_and_lifecycle_registry():
 
     remove_endpoint("shared/", from_version=1, registry=first)
     assert first.urlpatterns == []
-    assert second.urlpatterns[0] is not None
+    assert len(second.urlpatterns) == 1
+    assert second.urlpatterns[0]._django_api_versioning_registry_owner is second
     assert first.current_snapshot.generation > first_snapshot.generation
     assert second.current_snapshot == second_snapshot
-    assert second.reverse("shared", version=1) == "/api/v1/shared/"
+    assert second.reverse("other", version=1) == "/api/v1/other/"
 
 
 def test_urlpattern_cannot_be_owned_by_two_registries():
