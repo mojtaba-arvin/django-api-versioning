@@ -1,8 +1,8 @@
 import json
 
 import pytest
-from django.http import HttpResponse, JsonResponse
 from asgiref.sync import async_to_sync
+from django.http import HttpResponse, JsonResponse
 from django.test import AsyncClient, Client, RequestFactory, override_settings
 from django.urls import path
 
