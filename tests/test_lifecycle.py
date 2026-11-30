@@ -807,3 +807,80 @@ def test_http_date_uses_locale_independent_gmt_format():
     value = datetime(2031, 1, 1, 3, 0, tzinfo=timezone(timedelta(hours=3)))
 
     assert _to_http_date(value) == "Wed, 01 Jan 2031 00:00:00 GMT"
+
+
+def test_package_owned_route_version_overrides_negotiation_and_request_version():
+    from django_api_versioning import UrlRegistry, endpoint
+    from django_api_versioning.lifecycle import _extract_version
+    from django.urls import resolve
+
+    custom = UrlRegistry()
+
+    @endpoint("users/", versions=[2], registry=custom)
+    def users(request):
+        return HttpResponse("ok")
+
+    request = RequestFactory().get("/api/v2/users/")
+    request.resolver_match = resolve(
+        "/api/v2/users/", urlconf=tuple(custom.urlpatterns)
+    )
+    request._django_api_version_negotiated = True
+    request.api_version = 3
+    request.version = "5"
+
+    assert _extract_version(request) == 2
+
+
+def test_package_owned_unversioned_route_blocks_parent_and_request_fallbacks():
+    from django.urls import include, path, resolve
+
+    from django_api_versioning import UrlRegistry, endpoint
+    from django_api_versioning.lifecycle import _extract_version
+
+    custom = UrlRegistry()
+
+    @endpoint("users/", registry=custom)
+    def users(request):
+        return HttpResponse("ok")
+
+    urlconf = (path("api/v2/", include(tuple(custom.urlpatterns))),)
+    request = RequestFactory().get("/api/v2/users/")
+    request.resolver_match = resolve("/api/v2/users/", urlconf=urlconf)
+    request.version = "5"
+    request._django_api_version_negotiated = True
+    request.api_version = 3
+
+    assert _extract_version(request) is None
+
+
+def test_external_matched_route_uses_negotiated_then_route_then_legacy_version():
+    from django.urls import path, resolve
+
+    from django_api_versioning.lifecycle import _extract_version
+
+    external_view = lambda request: HttpResponse("external")
+    urlconf = (path("api/v3/external/", external_view),)
+    request = RequestFactory().get("/api/v3/external/")
+    request.resolver_match = resolve("/api/v3/external/", urlconf=urlconf)
+    request.version = "5"
+
+    # A resolved external route's explicit version in its route string wins
+    # over the generic DRF/application request.version fallback.
+    assert _extract_version(request) == 3
+
+    # Middleware-selected negotiation has stronger provenance than the
+    # external route string.
+    request._django_api_version_negotiated = True
+    request.api_version = 4
+    assert _extract_version(request) == 4
+
+
+def test_unresolved_request_prefers_marked_negotiation_over_legacy_version():
+    from django_api_versioning.lifecycle import _extract_version
+
+    request = RequestFactory().get("/api/v2/missing/")
+    request.version = "3"
+    request._django_api_version_negotiated = True
+    request.api_version = 4
+
+    assert _extract_version(request) == 4
