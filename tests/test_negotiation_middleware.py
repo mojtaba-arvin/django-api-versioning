@@ -979,7 +979,7 @@ def test_negotiation_middleware_is_explicitly_sync_capable_and_async_adapted():
     assert VersionNegotiationMiddleware.async_capable is False
 
     async def async_view(request):
-        return HttpResponse(request.path_info)
+        return HttpResponse(request.path_info, content_type="text/plain")
 
     urlpatterns.append(path("api/v2/async-orders/", async_view))
 
