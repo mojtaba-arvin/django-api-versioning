@@ -9,10 +9,10 @@ from .exceptions import (
     VersionTypeError,
 )
 from .registry import UrlRegistry, registry as default_registry
-
-registry = default_registry
 from .settings import api_settings as settings
 from .version_expansion import expand_version_declarations
+
+registry = default_registry
 
 logger = logging.getLogger(__name__)
 ViewT = TypeVar("ViewT", bound=Callable)
