@@ -47,7 +47,8 @@ Shared policy lives here; task procedures belong in skills and domain contracts 
 
 ## Git lifecycle
 
-- Keep `main` as the only long-lived branch. Branch from latest `main`; merge by PR only after the exact-head `PR gate` passes and the branch is up to date. Prefer rebase for multi-commit history; squash only intentional single commits. If an original branch must remain untouched, replay its commits on a fresh current-main branch. Never bypass strict checks, force-push, or rewrite existing work. Verify closed-PR branches are unused before deletion. See `CONTRIBUTING.md` for cleanup and release-tag rules.
+- Keep `main` as the only long-lived branch. Branch from latest `main`; merge by PR after the exact-head gate passes and the branch is up to date. Prefer rebase for multi-commit history; squash only intentional single commits. If the original branch must stay untouched, replay commits on a fresh current-main branch. Never bypass checks, force-push, or rewrite existing work. Verify closed-PR branches are unused before deletion. See `CONTRIBUTING.md`.
+- Release tags must be annotated, target `main`, and follow tag rules.
 ## Commit and automation hygiene
 
 - Commit one coherent, reviewed change at a time. Batch related files and run Black/isort once across the complete changed Python scope; do not create per-file formatting or whitespace commits.
