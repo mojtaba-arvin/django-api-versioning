@@ -12,9 +12,10 @@ from django_api_versioning.exceptions import VersioningError
 from django_api_versioning.lifecycle import _get_endpoint_lifecycle_state
 from django_api_versioning.registry import registry
 
-registry_module = importlib.import_module("django_api_versioning.registry")
 from django_api_versioning.reverse import api_reverse
 from django_api_versioning.routers import VersionedRouter, VersionedRouterVersioning
+
+registry_module = importlib.import_module("django_api_versioning.registry")
 
 
 def test_endpoint_registration_and_reversal_are_registry_scoped():
