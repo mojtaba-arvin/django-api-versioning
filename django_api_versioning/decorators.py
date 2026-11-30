@@ -16,15 +16,21 @@ logger = logging.getLogger(__name__)
 ViewT = TypeVar("ViewT", bound=Callable)
 
 
+def _select_registry(value: UrlRegistry | None) -> UrlRegistry:
+    if value is None:
+        return default_registry
+    if not isinstance(value, UrlRegistry):
+        raise TypeError("registry must be a UrlRegistry instance or None.")
+    return value
+
+
 def _registry_transaction(function):
     """Keep multi-route decorator registration atomic across threads."""
 
     @wraps(function)
     def wrapper(*args, **kwargs):
-        selected_registry = (
-            kwargs.get("registry_instance")
-            or kwargs.get("registry")
-            or default_registry
+        selected_registry = _select_registry(
+            kwargs.get("registry_instance", kwargs.get("registry"))
         )
         with selected_registry.transaction():
             return function(*args, **kwargs)
@@ -278,7 +284,7 @@ def endpoint(
             versions,
             app_name,
             view_name,
-            registry_instance=registry or default_registry,
+            registry_instance=_select_registry(registry),
         )
         return view
 
@@ -308,7 +314,7 @@ def set_endpoint_lifecycle(
         raise VersioningError("postfix must be relative and must not start with '/'.")
     app_name_part = _app_name_prefix(app_name)
     logical_endpoint = f"{app_name_part}{postfix}"
-    registry_instance = registry or default_registry
+    registry_instance = _select_registry(registry)
 
     if methods is None:
         registry_instance.register_endpoint_lifecycle(
