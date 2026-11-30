@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
 import pytest
+from django.urls import path
 
 from django_api_versioning.registry import UrlRegistry, registry
 
@@ -272,3 +273,29 @@ def test_concurrent_reader_observes_only_the_committed_transaction():
         "second",
     }
     assert before.active_routes == ()
+
+
+
+def test_transaction_rollback_clears_owner_markers_from_all_new_patterns():
+    route_registry = UrlRegistry()
+    patterns = [
+        path("api/v2/first/", _view_factory("first"), name="first"),
+        path("api/v2/second/", _view_factory("second"), name="second"),
+    ]
+
+    with pytest.raises(RuntimeError, match="rollback both registrations"):
+        with route_registry.transaction():
+            for pattern in patterns:
+                route_registry.register_urlpattern(
+                    pattern,
+                    source_version=2,
+                    route_version=2,
+                    logical_endpoint=pattern.name,
+                )
+            raise RuntimeError("rollback both registrations")
+
+    assert route_registry.urlpatterns == []
+    assert all(
+        not hasattr(pattern, "_django_api_versioning_registry_owner")
+        for pattern in patterns
+    )
