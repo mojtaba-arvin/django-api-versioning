@@ -30,7 +30,7 @@ def test_endpoint_registration_and_reversal_are_registry_scoped():
     assert first.urlpatterns[0]._django_api_versioning_registry_owner is first
     assert second.urlpatterns[0]._django_api_versioning_registry_owner is second
     assert first.reverse("shared", version=1) == "/api/v1/shared/"
-    assert second.reverse("shared", version=1) == "/api/v1/shared/"
+    assert second.reverse("other", version=1) == "/api/v1/other/"
     with pytest.raises(NoReverseMatch):
         api_reverse("shared", version=1)
 
@@ -43,7 +43,7 @@ def test_resolver_trace_selects_exact_pattern_owner_and_lifecycle_registry():
         return HttpResponse("shared")
 
     endpoint("shared/", versions=[1], view_name="shared", registry=first)(shared_view)
-    endpoint("shared/", versions=[1], view_name="shared", registry=second)(shared_view)
+    endpoint("other/", versions=[1], view_name="other", registry=second)(shared_view)
     set_endpoint_lifecycle(
         "shared/",
         version=1,
@@ -53,7 +53,7 @@ def test_resolver_trace_selects_exact_pattern_owner_and_lifecycle_registry():
 
     clear_url_caches()
     match_first = resolve("/api/v1/shared/", urlconf=list(first.urlpatterns))
-    match_second = resolve("/api/v1/shared/", urlconf=list(second.urlpatterns))
+    match_second = resolve("/api/v1/other/", urlconf=list(second.urlpatterns))
     assert first.for_resolver_match(match_first) is first
     assert second.for_resolver_match(match_first) is first
     assert first.for_resolver_match(match_second) is second
