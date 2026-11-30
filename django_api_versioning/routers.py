@@ -705,7 +705,9 @@ class VersionedRouterVersioning(NamespaceVersioning):
                 # do not infer a version from a matching suffix on another view.
                 matched_registry = default_registry.for_resolver_match(resolver_match)
                 matched, route_version = (
-                    matched_registry.get_resolved_route_version_for_match(resolver_match)
+                    matched_registry.get_resolved_route_version_for_match(
+                        resolver_match
+                    )
                     if matched_registry is not None
                     else (False, None)
                 )
