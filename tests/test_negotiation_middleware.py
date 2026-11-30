@@ -878,7 +878,7 @@ def test_negotiated_path_preserves_literal_x_edges_in_custom_base_path():
 
 
 
-def test_negotiation_path_state_is_consistent_through_downstream_middleware_and_return():
+def test_negotiated_path_state_is_consistent_across_dispatch():
     observed = {}
 
     def view(request):
