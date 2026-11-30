@@ -1,6 +1,7 @@
 """Contract tests for explicitly isolated UrlRegistry instances."""
 
 import importlib
+import inspect
 
 import pytest
 from django.http import HttpResponse
@@ -153,6 +154,21 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
             "_django_api_versioning_router_prefix",
             "_django_api_versioning_router_trailing_slash",
             "_django_api_versioning_registry_owner",
+        )
+        assert registry_module.InvalidVersionError is registry_module._exceptions.InvalidVersionError
+        assert registry_module.VersionRangeError is registry_module._exceptions.VersionRangeError
+        assert registry_module.VersionTypeError is registry_module._exceptions.VersionTypeError
+        assert registry_module._MISSING_ATTRIBUTE is not None
+        assert registry_module._MISSING_ATTRIBUTE is not registry_module._registry_owner_attribute_name()
+        assert (
+            inspect.signature(registry_module._optional_operation_action)
+            .parameters["allow_unmapped_method"].default
+            is False
+        )
+        assert isinstance(registry_module.registry, registry_module.UrlRegistry)
+        assert isinstance(
+            inspect.getattr_static(registry_module.UrlRegistry, "current_snapshot"),
+            property,
         )
     finally:
         registry_module.__dict__.clear()
