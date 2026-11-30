@@ -810,9 +810,10 @@ def test_http_date_uses_locale_independent_gmt_format():
 
 
 def test_package_owned_route_version_overrides_negotiation_and_request_version():
+    from django.urls import resolve
+
     from django_api_versioning import UrlRegistry, endpoint
     from django_api_versioning.lifecycle import _extract_version
-    from django.urls import resolve
 
     custom = UrlRegistry()
 
