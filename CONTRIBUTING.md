@@ -125,7 +125,7 @@ Validate a proposed message before committing:
 python scripts/check_commit_message.py --message "fix(negotiation): reject malformed version headers"
 ```
 
-The local `commit-msg` hook and required PR gate invoke this same validator. Commit prefixes are for readable history; release impact must be determined from actual diffs, not prefixes alone.
+The local `commit-msg` hook and required PR gate invoke this same validator. Rebase merges retain each commit subject; squash merges use the PR title as the final `main` commit subject. Commit prefixes are for readable history; release impact must be determined from actual diffs, not prefixes alone.
 
 Before committing:
 
@@ -144,7 +144,7 @@ pre-commit install
 pre-commit install --hook-type pre-push
 ```
 
-The `commit-msg` hook rejects non-conforming subjects before Git creates a commit. The other commit hooks format and check changed Python files; the pre-push hook runs `tox run -e lint` when Python or lint configuration changes. These local hooks are defense in depth, not the authority: the required PR gate independently validates the PR title because GitHub squash-merges use that title as the `main` commit subject. Changing a PR title reruns the check.
+The `commit-msg` hook rejects non-conforming subjects before Git creates a commit. The other commit hooks format and check changed Python files; the pre-push hook runs `tox run -e lint` when Python or lint configuration changes. These local hooks are defense in depth, not the authority: the required PR gate independently validates all commit subjects and the PR title. For rebase merges, each original commit subject is retained; for squash merges, the PR title becomes the `main` commit subject. Changing a PR title reruns the check.
 
 ## Pull requests to main
 
