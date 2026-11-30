@@ -5,7 +5,7 @@ from django.http import HttpResponse
 from django.test import RequestFactory
 from django.urls import NoReverseMatch, clear_url_caches, path, resolve
 
-from django_api_versioning import UrlRegistry, endpoint, set_endpoint_lifecycle
+from django_api_versioning import endpoint, set_endpoint_lifecycle, UrlRegistry
 from django_api_versioning.exceptions import VersioningError
 from django_api_versioning.lifecycle import _get_endpoint_lifecycle_state
 from django_api_versioning.registry import registry
