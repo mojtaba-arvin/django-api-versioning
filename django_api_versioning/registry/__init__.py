@@ -53,6 +53,7 @@ _PATTERN_STATE_ATTRIBUTES = (
     "_django_api_versioning_router_owner",
     "_django_api_versioning_router_prefix",
     "_django_api_versioning_router_trailing_slash",
+    "_django_api_versioning_registry_owner",
 )
 
 
@@ -97,6 +98,7 @@ class UrlRegistry:
     _ROUTER_OWNER_ATTR = "_django_api_versioning_router_owner"
     _ROUTER_PREFIX_ATTR = "_django_api_versioning_router_prefix"
     _ROUTER_TRAILING_SLASH_ATTR = "_django_api_versioning_router_trailing_slash"
+    _REGISTRY_OWNER_ATTR = "_django_api_versioning_registry_owner"
 
     def __init__(self) -> None:
         self._lock = RLock()
@@ -172,6 +174,13 @@ class UrlRegistry:
         saved_patterns = cast(
             list[tuple[URLPattern, dict[str, object]]], pattern_attributes
         )
+        saved_ids = {id(pattern) for pattern, _ in saved_patterns}
+        for pattern in [*self.urlpatterns, *self._removed_patterns.values()]:
+            if (
+                id(pattern) not in saved_ids
+                and getattr(pattern, self._REGISTRY_OWNER_ATTR, None) is self
+            ):
+                delattr(pattern, self._REGISTRY_OWNER_ATTR)
         for pattern, attributes in saved_patterns:
             for attribute, value in attributes.items():
                 if value is _MISSING_ATTRIBUTE:
@@ -423,6 +432,51 @@ class UrlRegistry:
         from .resolution import get_resolved_route_version_for_match
 
         return get_resolved_route_version_for_match(self, resolver_match)
+
+    def for_resolver_match(self, resolver_match: object) -> "UrlRegistry | None":
+        """Return the registry that owns the exact URLPattern Django matched.
+
+        Real ResolverMatch objects expose the resolver trace in ``tried``.
+        The final URLPattern in each trace chain carries its owning registry.
+        Synthetic matches without a trace retain the legacy receiver as the
+        compatibility fallback; an unmatched real trace never guesses.
+        """
+        tried = getattr(resolver_match, "tried", None)
+        if not isinstance(tried, (list, tuple)):
+            return self
+
+        route = getattr(resolver_match, "route", None)
+        callback = getattr(resolver_match, "func", None)
+        if not isinstance(route, str) or callback is None:
+            return None
+
+        from .resolution import resolved_route_match_length
+
+        url_name = getattr(resolver_match, "url_name", None)
+        owners = {}
+        for chain in tried:
+            if not chain or not isinstance(chain[-1], URLPattern):
+                continue
+            pattern = chain[-1]
+            if (
+                pattern.callback is not callback
+                or (url_name is not None and pattern.name != url_name)
+                or not resolved_route_match_length(route, str(pattern.pattern))
+            ):
+                continue
+            owner = getattr(pattern, self._REGISTRY_OWNER_ATTR, None)
+            if owner is not None:
+                owners[id(owner)] = owner
+
+        if len(owners) != 1:
+            return None
+        return next(iter(owners.values()))
+
+    def reverse(self, view_name: str, version: int | None = None, **kwargs):
+        """Reverse a URL registered in this registry instance."""
+        from ..reverse import _api_reverse
+
+        return _api_reverse(self, view_name, version=version, **kwargs)
 
     @_synchronized
     def get_resolved_route_version(self, route: str) -> int | None:
