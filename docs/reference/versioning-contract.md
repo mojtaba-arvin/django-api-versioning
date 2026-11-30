@@ -844,12 +844,14 @@ DRF routers. A registry owns its URL patterns, removal boundaries, snapshots,
 transactions, and endpoint lifecycle metadata; registration or removal in one
 instance does not mutate another.
 
+For decorator-managed endpoints, compose that registry's patterns into the
+consumer URLconf:
+
 ```python
 from django.urls import include, path
 
-from django_api_versioning import endpoint
+from django_api_versioning import endpoint, set_endpoint_lifecycle
 from django_api_versioning.registry import UrlRegistry
-from django_api_versioning.routers import VersionedRouter
 
 orders_registry = UrlRegistry()
 
@@ -857,8 +859,12 @@ orders_registry = UrlRegistry()
 def order_list(request):
     ...
 
-router = VersionedRouter(registry=orders_registry)
-router.register("admin-orders", AdminOrderViewSet, version=1, basename="admin-order")
+set_endpoint_lifecycle(
+    "orders/",
+    version=1,
+    deprecated_at="2030-01-01T00:00:00Z",
+    registry=orders_registry,
+)
 
 urlpatterns = [
     path(
@@ -868,11 +874,24 @@ urlpatterns = [
 ]
 ```
 
-Pass the same instance to `set_endpoint_lifecycle(..., registry=...)` and
-`remove_endpoint(..., registry=...)` when those declarations belong to a
-custom registry. Use `orders_registry.reverse(...)` for registry-scoped
-reversal. The top-level `api_reverse(...)` intentionally remains bound to the
-module-level compatibility registry.
+For DRF ViewSets, inject the same instance into the router and expose its
+version-namespaced URL patterns:
+
+```python
+from django_api_versioning.registry import UrlRegistry
+from django_api_versioning.routers import VersionedRouter
+
+router_registry = UrlRegistry()
+router = VersionedRouter(registry=router_registry)
+router.register("admin-orders", AdminOrderViewSet, version=1, basename="admin-order")
+urlpatterns = router.urls
+```
+
+Use `registry.reverse(...)` for registry-scoped reversal. The top-level
+`api_reverse(...)` intentionally remains bound to the module-level
+compatibility registry. Pass the same instance to
+`remove_endpoint(..., registry=...)` when removing a custom-registry
+decorator endpoint.
 
 A registered `URLPattern` carries a private reference to its owning registry.
 The same pattern object cannot be registered in two registries; register the
