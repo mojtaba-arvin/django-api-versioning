@@ -1,5 +1,5 @@
-from .registry import UrlRegistry
 from .decorators import endpoint, remove_endpoint, set_endpoint_lifecycle, ver_range
+from .registry import UrlRegistry
 from .reverse import api_reverse
 
 __all__ = [
