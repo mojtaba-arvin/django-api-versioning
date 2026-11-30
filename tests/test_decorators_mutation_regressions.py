@@ -252,3 +252,133 @@ def test_register_endpoint_view_preserves_class_attribute_when_callback_has_cls(
     assert getattr(callback, attribute) == "callback-before"
     assert getattr(ViewClass, attribute) == "class-before"
     assert registry.urlpatterns == []
+
+
+def test_decorators_module_registry_alias_preserves_default_registry_identity():
+    import django_api_versioning.decorators as decorators_module
+    from django_api_versioning.registry import registry as default_registry
+
+    assert decorators_module.registry is default_registry
+
+
+def test_registry_transaction_uses_public_registry_keyword(monkeypatch):
+    from django_api_versioning.registry import UrlRegistry
+
+    custom = UrlRegistry()
+    events = []
+    original_transaction = custom.transaction
+
+    @contextmanager
+    def tracked_transaction():
+        events.append("enter")
+        try:
+            with original_transaction():
+                yield
+        finally:
+            events.append("exit")
+
+    monkeypatch.setattr(custom, "transaction", tracked_transaction)
+
+    set_endpoint_lifecycle("custom-endpoint/", version=2, registry=custom)
+
+    assert events == ["enter", "exit"]
+    assert custom._endpoint_lifecycle
+
+
+def test_registry_transaction_rolls_back_only_new_owned_pattern_metadata(monkeypatch):
+    from django_api_versioning.registry import UrlRegistry
+
+    custom = UrlRegistry()
+    foreign = UrlRegistry()
+
+    def existing_view(request):
+        return None
+
+    def removed_view(request):
+        return None
+
+    def foreign_view(request):
+        return None
+
+    def new_view(request):
+        return None
+
+    custom.register(
+        "api/v1/existing/",
+        existing_view,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="existing",
+    )
+    custom.register(
+        "api/v1/removed/",
+        removed_view,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="removed",
+    )
+    custom.remove("removed", from_version=1)
+    previous_active = custom.urlpatterns[0]
+    previous_removed = next(iter(custom._removed_patterns.values()))
+
+    foreign.register(
+        "foreign/",
+        foreign_view,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="foreign",
+    )
+    foreign_pattern = foreign.urlpatterns[0]
+
+    events = []
+    original_transaction = custom.transaction
+    original_register = custom.register
+    created_patterns = []
+    calls = 0
+
+    @contextmanager
+    def tracked_transaction():
+        events.append("enter")
+        try:
+            with original_transaction():
+                yield
+        finally:
+            events.append("exit")
+
+    def fail_after_first_route(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            original_register(*args, **kwargs)
+            created_patterns.append(custom.urlpatterns[-1])
+            return
+        custom.urlpatterns.append(foreign_pattern)
+        raise RuntimeError("late custom-registry registration failure")
+
+    monkeypatch.setattr(custom, "transaction", tracked_transaction)
+    monkeypatch.setattr(custom, "register", fail_after_first_route)
+
+    with pytest.raises(
+        RuntimeError, match="late custom-registry registration failure"
+    ):
+        _register_endpoint_view(
+            new_view,
+            "new-resource/",
+            None,
+            [1, 2],
+            None,
+            None,
+            registry_instance=custom,
+        )
+
+    owner_attribute = custom._REGISTRY_OWNER_ATTR
+    assert events == ["enter", "exit"]
+    assert calls == 2
+    assert custom.urlpatterns == [previous_active]
+    assert list(custom._removed_patterns.values()) == [previous_removed]
+    assert getattr(previous_active, owner_attribute) is custom
+    assert getattr(previous_removed, owner_attribute) is custom
+    assert len(created_patterns) == 1
+    assert not hasattr(created_patterns[0], owner_attribute)
+    assert getattr(foreign_pattern, owner_attribute) is foreign
+    assert foreign_pattern not in custom.urlpatterns
