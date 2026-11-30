@@ -833,3 +833,54 @@ tenant-pinned versions. It does not transform serializers or payloads and does
 not replace consumer-owned contract tests. The standalone implementation
 contract and deployment examples are maintained in
 [request-version-negotiation.md](../design/request-version-negotiation.md).
+
+
+## 17. Explicit registry instances (available since the registry-isolation follow-up)
+
+The module-level registry remains the compatibility default. Applications that
+need independent route namespaces or isolated test/application compositions can
+construct a `UrlRegistry` and pass it explicitly to endpoint declarations and
+DRF routers. A registry owns its URL patterns, removal boundaries, snapshots,
+transactions, and endpoint lifecycle metadata; registration or removal in one
+instance does not mutate another.
+
+```python
+from django.urls import include, path
+
+from django_api_versioning import endpoint
+from django_api_versioning.registry import UrlRegistry
+from django_api_versioning.routers import VersionedRouter
+
+orders_registry = UrlRegistry()
+
+@endpoint("orders/", version=1, view_name="order-list", registry=orders_registry)
+def order_list(request):
+    ...
+
+router = VersionedRouter(registry=orders_registry)
+router.register("admin-orders", AdminOrderViewSet, version=1, basename="admin-order")
+
+urlpatterns = [
+    path(
+        "",
+        include((orders_registry.urlpatterns, "orders_api"), namespace="orders_api"),
+    ),
+]
+```
+
+Pass the same instance to `set_endpoint_lifecycle(..., registry=...)` and
+`remove_endpoint(..., registry=...)` when those declarations belong to a
+custom registry. Use `orders_registry.reverse(...)` for registry-scoped
+reversal. The top-level `api_reverse(...)` intentionally remains bound to the
+module-level compatibility registry.
+
+A registered `URLPattern` carries a private reference to its owning registry.
+The same pattern object cannot be registered in two registries; register the
+same callback independently to create distinct pattern objects. Runtime
+lifecycle and DRF version resolution use the exact leaf pattern in Django's
+`ResolverMatch.tried` trace to select the owner. Synthetic resolver matches
+without an exact trace retain the documented compatibility fallback and are
+not treated as proof of exact registry ownership.
+
+The default singleton and its existing `urlpatterns` export remain unchanged.
+DRF remains optional for Django-only registry use.
