@@ -31,9 +31,9 @@ Shared policy lives here; task procedures belong in skills and domain contracts 
 
 ## Evidence and verification
 
-- For behavioral or compatibility evidence, record repository URL, full source commit SHA, package version from `pyproject.toml`, actual Python/Django/DRF versions, commands, exit codes, and timestamp. Never mix results from different commits or package versions.
+- Record repo URL, source SHA, package/Python/Django/DRF versions, commands, exit codes, and timestamp for compatibility evidence. Never mix commits or package versions.
 - `tox.ini` defines the configured compatibility matrix; it does not prove environments passed. Run `scripts/check_tox_workflow_matrix.py` when validating tox/Actions consistency, then inspect actual run results.
-- Run unit and integration pytest invocations separately; `integration_test_project/pytest.ini` owns integration settings.
+- Run unit and integration pytest separately; integration settings live in `integration_test_project/pytest.ini`.
 - Run focused tests and `tox run -e lint` after the final Python edit and before commit; rerun lint after any later Python change. Report PASS, FAIL, and NOT RUN accurately.
 - Verify wheel and sdist contents whenever package metadata, dependencies, package discovery, or build configuration changes. Repository docs, tests, integration project, and website must not leak into distributions.
 
@@ -47,7 +47,7 @@ Shared policy lives here; task procedures belong in skills and domain contracts 
 
 ## Git lifecycle
 
-- Keep `main` as the only long-lived branch. Branch from latest `main`; merge by PR after the exact-head gate passes and the branch is up to date. Prefer rebase for multi-commit history; squash only intentional single commits. If the original branch must stay untouched, replay commits on a fresh current-main branch. Never bypass checks, force-push, or rewrite existing work. Verify closed-PR branches are unused before deletion. See `CONTRIBUTING.md`.
+- Keep `main` long-lived; branch from latest `main`. Merge by PR only after the exact-head gate passes and the branch is up to date. Prefer rebase for multi-commit PRs; squash only intentional single commits. If a branch must stay untouched, replay its commits on a fresh current-main branch. Never bypass checks, force-push, or rewrite existing work. Verify closed-PR branches are unused before deletion. See `CONTRIBUTING.md`.
 - Release tags must be annotated, target `main`, and follow tag rules.
 ## Commit and automation hygiene
 
