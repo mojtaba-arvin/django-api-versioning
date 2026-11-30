@@ -25,7 +25,10 @@ from django_api_versioning.version_expansion import expand_version_declarations
     ],
 )
 def test_pure_expansion_contract(version, versions, expected, skipped):
-    assert expand_version_declarations(version, versions, 2, 4) == (expected, skipped)
+    assert expand_version_declarations(version, versions, 2, 4) == (
+        expected,
+        skipped,
+    )
 
 
 def test_expansion_module_has_no_framework_or_adapter_imports():
@@ -73,7 +76,13 @@ def test_both_adapters_follow_the_same_expansion_contract(
         endpoint("sample", version=version, versions=versions)(sample)
     else:
         router = VersionedRouter()
-        router.register("sample", SampleViewSet, basename="sample", version=version, versions=versions)
+        router.register(
+            "sample",
+            SampleViewSet,
+            basename="sample",
+            version=version,
+            versions=versions,
+        )
 
     actual = {
         (
@@ -96,7 +105,9 @@ def test_both_adapters_follow_the_same_expansion_contract(
         (2, [3], VersionRangeError, "Use either"),
     ],
 )
-def test_adapters_keep_validation_at_their_boundary(adapter, version, versions, error, message):
+def test_adapters_keep_validation_at_their_boundary(
+    adapter, version, versions, error, message
+):
     class SampleViewSet(viewsets.ViewSet):
         def list(self, request):
             return Response([])
@@ -108,4 +119,10 @@ def test_adapters_keep_validation_at_their_boundary(adapter, version, versions, 
 
             endpoint("sample", version=version, versions=versions)(sample)
         else:
-            VersionedRouter().register("sample", SampleViewSet, basename="sample", version=version, versions=versions)
+            VersionedRouter().register(
+                "sample",
+                SampleViewSet,
+                basename="sample",
+                version=version,
+                versions=versions,
+            )
