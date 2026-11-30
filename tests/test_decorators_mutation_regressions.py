@@ -285,7 +285,44 @@ def test_registry_transaction_uses_public_registry_keyword(monkeypatch):
     assert custom._endpoint_lifecycle
 
 
-def test_registry_transaction_rolls_back_only_new_owned_pattern_metadata(monkeypatch):
+def test_registry_transaction_uses_registry_instance_keyword(monkeypatch):
+    from django_api_versioning.registry import UrlRegistry
+
+    custom = UrlRegistry()
+    events = []
+    original_transaction = custom.transaction
+
+    @contextmanager
+    def tracked_transaction():
+        events.append("enter")
+        try:
+            with original_transaction():
+                yield
+        finally:
+            events.append("exit")
+
+    monkeypatch.setattr(custom, "transaction", tracked_transaction)
+
+    def view(request):
+        return None
+
+    _register_endpoint_view(
+        view,
+        "custom-resource/",
+        None,
+        [1],
+        None,
+        None,
+        registry_instance=custom,
+    )
+
+    assert events == ["enter", "exit"]
+    assert custom.urlpatterns
+
+
+def test_registry_transaction_rolls_back_only_new_owned_pattern_metadata(
+    monkeypatch,
+):
     from django_api_versioning.registry import UrlRegistry
 
     custom = UrlRegistry()
@@ -330,38 +367,38 @@ def test_registry_transaction_rolls_back_only_new_owned_pattern_metadata(monkeyp
     )
     foreign_pattern = foreign.urlpatterns[0]
 
-    events = []
-    original_transaction = custom.transaction
-    original_register = custom.register
+    original_create_pattern = custom._create_pattern
     created_patterns = []
     calls = 0
 
-    @contextmanager
-    def tracked_transaction():
-        events.append("enter")
-        try:
-            with original_transaction():
-                yield
-        finally:
-            events.append("exit")
-
-    def fail_after_first_route(*args, **kwargs):
+    def fail_after_first_route(
+        route,
+        view,
+        name=None,
+        source_version=None,
+        route_version=None,
+        logical_endpoint=None,
+    ):
         nonlocal calls
         calls += 1
-        if calls == 1:
-            original_register(*args, **kwargs)
-            created_patterns.append(custom.urlpatterns[-1])
-            return
-        custom.urlpatterns.append(foreign_pattern)
-        raise RuntimeError("late custom-registry registration failure")
+        if calls == 2:
+            custom.urlpatterns.append(foreign_pattern)
+            raise RuntimeError("late custom-registry registration failure")
 
-    monkeypatch.setattr(custom, "transaction", tracked_transaction)
+        pattern = original_create_pattern(route, view, name)
+        setattr(pattern, custom._SOURCE_VERSION_ATTR, source_version)
+        setattr(pattern, custom._ROUTE_VERSION_ATTR, route_version)
+        setattr(pattern, custom._LOGICAL_ENDPOINT_ATTR, logical_endpoint)
+        setattr(pattern, custom._REGISTRY_OWNER_ATTR, custom)
+        custom.urlpatterns.append(pattern)
+        created_patterns.append(pattern)
+
     monkeypatch.setattr(custom, "register", fail_after_first_route)
 
     with pytest.raises(
         RuntimeError, match="late custom-registry registration failure"
     ):
-        _register_endpoint_view(
+        _register_endpoint_view.__wrapped__(
             new_view,
             "new-resource/",
             None,
@@ -372,7 +409,6 @@ def test_registry_transaction_rolls_back_only_new_owned_pattern_metadata(monkeyp
         )
 
     owner_attribute = custom._REGISTRY_OWNER_ATTR
-    assert events == ["enter", "exit"]
     assert calls == 2
     assert custom.urlpatterns == [previous_active]
     assert list(custom._removed_patterns.values()) == [previous_removed]
