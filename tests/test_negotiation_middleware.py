@@ -878,6 +878,13 @@ def test_negotiated_path_preserves_literal_x_edges_in_custom_base_path():
 
 
 
+@override_settings(
+    API_VERSIONING_SCHEME="header",
+    API_BASE_PATH="api/v{version}/",
+    API_UNVERSIONED_BASE_PATH="api/",
+    API_MIN_VERSION=1,
+    API_MAX_VERSION=3,
+)
 def test_negotiated_path_state_is_consistent_across_dispatch():
     observed = {}
 
@@ -922,6 +929,13 @@ def test_negotiated_path_state_is_consistent_across_dispatch():
     assert request.original_path_info == expected[3]
 
 
+@override_settings(
+    API_VERSIONING_SCHEME="header",
+    API_BASE_PATH="api/v{version}/",
+    API_UNVERSIONED_BASE_PATH="api/",
+    API_MIN_VERSION=1,
+    API_MAX_VERSION=3,
+)
 def test_negotiation_path_state_remains_explicit_after_downstream_exception():
     request = RequestFactory().get("/api/orders/", HTTP_ACCEPT_VERSION="2")
 
@@ -937,6 +951,13 @@ def test_negotiation_path_state_remains_explicit_after_downstream_exception():
     assert request.META["PATH_INFO"] == "/api/v2/orders/"
 
 
+@override_settings(
+    API_VERSIONING_SCHEME="header",
+    API_BASE_PATH="api/v{version}/",
+    API_UNVERSIONED_BASE_PATH="api/",
+    API_MIN_VERSION=1,
+    API_MAX_VERSION=3,
+)
 def test_repeated_negotiation_middleware_instances_are_idempotent():
     inner = VersionNegotiationMiddleware(
         lambda request: HttpResponse(request.path_info)
