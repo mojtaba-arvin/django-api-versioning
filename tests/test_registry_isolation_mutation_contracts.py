@@ -6,7 +6,7 @@ from django.http import HttpResponse
 from django.urls import path
 
 from django_api_versioning.exceptions import VersioningError
-from django_api_versioning.registry import UrlRegistry
+from django_api_versioning.registry import UrlRegistry, _registry_owner_attribute_name
 
 
 def _callback(request):
@@ -25,7 +25,7 @@ def test_registry_owner_marker_uses_the_stable_private_attribute_name():
     registry = UrlRegistry()
     pattern = _registered_pattern(registry)
 
-    assert UrlRegistry._REGISTRY_OWNER_ATTR == "_django_api_versioning_registry_owner"
+    assert _registry_owner_attribute_name() == "_django_api_versioning_registry_owner"
     assert pattern._django_api_versioning_registry_owner is registry
 
 
