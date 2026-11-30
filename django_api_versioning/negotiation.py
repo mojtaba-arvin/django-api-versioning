@@ -64,8 +64,12 @@ class VersionNegotiationMiddleware:
 
     Non-path modes expect an unversioned path under API_UNVERSIONED_BASE_PATH
     and rewrite it internally to API_BASE_PATH for the selected version. The
-    browser/client-visible URL is unchanged.
+    browser/client-visible URL is unchanged. This middleware is synchronous;
+    Django adapts it when serving an asynchronous request handler.
     """
+
+    sync_capable = True
+    async_capable = False
 
     def __init__(self, get_response: Callable) -> None:
         self.get_response = get_response
@@ -99,6 +103,14 @@ class VersionNegotiationMiddleware:
             "/" + _setting("API_UNVERSIONED_BASE_PATH", "api/").strip("/") + "/"
         )
         path_info = request.path_info or "/"  # pragma: no mutate
+
+        # A request may pass through this middleware more than once when a
+        # deployment composes multiple instances. Negotiation is request-local
+        # and idempotent: the first instance has already selected and rewritten
+        # the concrete route, so later instances must not reject it as a
+        # client-supplied versioned path or negotiate it a second time.
+        if getattr(request, "_django_api_version_negotiated", False):
+            return self.get_response(request)
 
         # This middleware is global; unrelated application URLs pass through.
         versioned_path = PathNegotiator(
