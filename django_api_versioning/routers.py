@@ -22,6 +22,7 @@ from .registry.resolution import OPERATION_ACTION_RESOLVER_ATTR
 from .registry.router import resolve_drf_operation_action
 from .reverse import format_negotiated_url
 from .settings import api_settings
+from .version_expansion import expand_version_declarations
 
 try:
     from rest_framework.exceptions import NotFound
@@ -117,38 +118,35 @@ class VersionedRouter:
 
         if version is not None:
             self._validate_version(version)
-            if version < api_settings.API_MIN_VERSION:
-                logger.warning(
-                    "ViewSet prefix %r starts at version %d, below "
-                    "API_MIN_VERSION %d. No routes will be registered.",
-                    prefix,
-                    version,
-                    api_settings.API_MIN_VERSION,
-                )
-                return
-            declarations: list[VersionDeclaration] = [
-                (concrete, version)
-                for concrete in range(version, api_settings.API_MAX_VERSION + 1)
-            ]
-        elif versions is not None:
+        if versions is not None:
             for declared_version in versions:
                 self._validate_version(declared_version)
             if len(set(versions)) != len(versions):
                 raise VersionRangeError("'versions' must not contain duplicates.")
-            declarations = []
-            for declared_version in versions:
-                if declared_version < api_settings.API_MIN_VERSION:
-                    logger.warning(
-                        "ViewSet prefix %r includes version %d, below "
-                        "API_MIN_VERSION %d. Skipping this version.",
-                        prefix,
-                        declared_version,
-                        api_settings.API_MIN_VERSION,
-                    )
-                    continue
-                declarations.append((declared_version, declared_version))
-        else:
-            declarations = [(None, None)]
+
+        declarations, below_minimum = expand_version_declarations(
+            version,
+            versions,
+            api_settings.API_MIN_VERSION,
+            api_settings.API_MAX_VERSION,
+        )
+        if version is not None and below_minimum:
+            logger.warning(
+                "ViewSet prefix %r starts at version %d, below "
+                "API_MIN_VERSION %d. No routes will be registered.",
+                prefix,
+                version,
+                api_settings.API_MIN_VERSION,
+            )
+            return
+        for skipped_version in below_minimum:
+            logger.warning(
+                "ViewSet prefix %r includes version %d, below "
+                "API_MIN_VERSION %d. Skipping this version.",
+                prefix,
+                skipped_version,
+                api_settings.API_MIN_VERSION,
+            )
 
         # A logical registration may expand into several concrete versions.
         # Treat the expansion as one transaction: a collision in a later
