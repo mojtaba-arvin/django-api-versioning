@@ -127,6 +127,9 @@ def test_versioned_router_uses_its_explicit_registry():
     match = resolve("/api/v1/widgets/", urlconf=tuple(patterns))
 
     assert custom.for_resolver_match(match) is custom
-    assert VersionedRouterVersioning().determine_version(
-        type("Request", (), {"resolver_match": match})()
-    ) == "1"
+    assert (
+        VersionedRouterVersioning().determine_version(
+            type("Request", (), {"resolver_match": match})()
+        )
+        == "1"
+    )
