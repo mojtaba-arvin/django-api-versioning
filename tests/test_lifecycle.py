@@ -962,6 +962,7 @@ def test_path_negotiation_and_lifecycle_share_exact_route_version():
 
 
 def test_lifecycle_middleware_propagates_downstream_exception_without_response_processing():
+    from django.test import override_settings
     from django.urls import resolve
 
     from django_api_versioning import UrlRegistry, endpoint
