@@ -11,6 +11,7 @@ import pytest
 
 import django_api_versioning
 from django_api_versioning import (
+    UrlRegistry,
     api_reverse,
     decorators,
     endpoint,
