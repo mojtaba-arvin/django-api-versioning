@@ -17,7 +17,8 @@ from .exceptions import (
     VersionRangeError,
     VersionTypeError,
 )
-from .registry import UrlRegistry, registry as default_registry
+from .registry import UrlRegistry
+from .registry import registry as default_registry
 from .registry.resolution import OPERATION_ACTION_RESOLVER_ATTR
 from .registry.router import resolve_drf_operation_action
 from .reverse import format_negotiated_url
