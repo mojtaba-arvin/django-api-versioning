@@ -662,4 +662,14 @@ class UrlRegistry:
         self.urlpatterns.sort(key=sort_key)
 
 
-registry = UrlRegistry()
+registry: UrlRegistry
+
+
+def _initialize_default_registry() -> None:
+    """Initialize the compatibility registry through a testable code path."""
+
+    global registry
+    registry = UrlRegistry()
+
+
+_initialize_default_registry()
