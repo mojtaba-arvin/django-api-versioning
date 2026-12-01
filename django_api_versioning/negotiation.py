@@ -87,6 +87,7 @@ class VersionNegotiationMiddleware:
                 request.requested_api_version = version
                 request.api_version = version
                 request.version = str(version)
+                request._django_api_version_negotiated = True
             response = self.get_response(request)
         else:
             response = self._dispatch_negotiated(request, scheme)
