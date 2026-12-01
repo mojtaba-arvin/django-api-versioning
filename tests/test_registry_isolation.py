@@ -166,6 +166,28 @@ def test_versioned_router_uses_its_explicit_registry(monkeypatch):
     )
 
 
+def test_registry_snapshot_captures_router_pattern_metadata():
+    custom = UrlRegistry()
+
+    def view(request):
+        return HttpResponse("ok")
+
+    pattern = path("snapshot/", view, name="snapshot")
+    expected = {
+        "_django_api_versioning_router_owner": object(),
+        "_django_api_versioning_router_prefix": "widgets",
+        "_django_api_versioning_router_trailing_slash": True,
+    }
+    for attribute, value in expected.items():
+        setattr(pattern, attribute, value)
+    custom.register_urlpattern(pattern, route_version=1)
+
+    saved_patterns = custom._capture_state()[-1]
+    captured = next(attributes for saved, attributes in saved_patterns if saved is pattern)
+    for attribute, value in expected.items():
+        assert captured[attribute] is value
+
+
 def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
     # Mutmut selects tests from coverage contexts. Call the module attribute
     # directly so the mutated function code remains under test; re-executing
@@ -178,6 +200,23 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
         assert registry_module.registry is not None
     finally:
         registry_module.registry = original_registry
+
+    # The mutation runner patches source on disk while this test module has
+    # already imported the package. Verify the import-time initializer in a
+    # fresh interpreter so a stale in-memory function cannot hide a survivor.
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from django_api_versioning.registry import UrlRegistry, registry; "
+                "assert isinstance(registry, UrlRegistry)"
+            ),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
 
     assert isinstance(registry, UrlRegistry)
     assert registry_module._PATTERN_STATE_ATTRIBUTES == (
@@ -197,10 +236,7 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
         registry_module.VersionRangeError
         is registry_module._exceptions.VersionRangeError
     )
-    assert (
-        registry_module.VersionTypeError
-        is registry_module._exceptions.VersionTypeError
-    )
+    assert registry_module.VersionTypeError is registry_module._exceptions.VersionTypeError
     assert registry_module._MISSING_ATTRIBUTE is not None
     assert (
         registry_module._MISSING_ATTRIBUTE
