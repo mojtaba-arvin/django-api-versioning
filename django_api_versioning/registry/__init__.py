@@ -53,15 +53,21 @@ def _registry_owner_attribute_name() -> str:
     return "_django_api_versioning_registry_owner"
 
 
-_PATTERN_STATE_ATTRIBUTES = (
-    "_django_api_versioning_source_version",
-    "_django_api_versioning_route_version",
-    "_django_api_versioning_logical_endpoint",
-    "_django_api_versioning_router_owner",
-    "_django_api_versioning_router_prefix",
-    "_django_api_versioning_router_trailing_slash",
-    _registry_owner_attribute_name(),
-)
+def _pattern_state_attributes() -> tuple[str, ...]:
+    """Return URLPattern attributes included in transactional snapshots.
+
+    Keep this lookup at call time so mutation tests can exercise every metadata
+    key through the same runtime path used by registry transactions.
+    """
+    return (
+        "_django_api_versioning_source_version",
+        "_django_api_versioning_route_version",
+        "_django_api_versioning_logical_endpoint",
+        "_django_api_versioning_router_owner",
+        "_django_api_versioning_router_prefix",
+        "_django_api_versioning_router_trailing_slash",
+        _registry_owner_attribute_name(),
+    )
 
 
 ViewType = Callable[..., HttpResponse] | type[View]
@@ -148,7 +154,7 @@ class UrlRegistry:
                     pattern,
                     {
                         attribute: getattr(pattern, attribute, _MISSING_ATTRIBUTE)
-                        for attribute in _PATTERN_STATE_ATTRIBUTES
+                        for attribute in _pattern_state_attributes()
                     },
                 )
                 for pattern in {
