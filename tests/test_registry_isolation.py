@@ -120,7 +120,7 @@ def test_registry_owner_attribute_is_rolled_back_with_failed_transaction():
     assert not hasattr(pattern, "_django_api_versioning_registry_owner")
 
 
-def test_versioned_router_uses_its_explicit_registry():
+def test_versioned_router_uses_its_explicit_registry(monkeypatch):
     from rest_framework.response import Response
     from rest_framework.viewsets import ViewSet
 
@@ -129,9 +129,20 @@ def test_versioned_router_uses_its_explicit_registry():
             return Response({"ok": True})
 
     custom = UrlRegistry()
+    transaction_entries = []
+    original_transaction = custom.transaction
+
+    def track_custom_transaction():
+        transaction_entries.append("custom")
+        return original_transaction()
+
+    monkeypatch.setattr(custom, "transaction", track_custom_transaction)
     router = VersionedRouter(registry=custom, use_regex_path=False)
     router.register("widgets", WidgetViewSet, versions=[1], basename="widget")
 
+    # The router decorator must acquire the injected registry's transaction,
+    # not silently fall back to the module-level singleton.
+    assert transaction_entries == ["custom"]
     assert custom.urlpatterns
     assert registry.urlpatterns == []
     patterns = router.urls
@@ -139,6 +150,14 @@ def test_versioned_router_uses_its_explicit_registry():
     match = resolve("/api/v1/widgets/", urlconf=tuple(patterns))
 
     assert custom.for_resolver_match(match) is custom
+
+    # Force the namespace/prefix compatibility heuristic not to match. A real
+    # resolver trace must still recover the version from the URLPattern owner.
+    import django_api_versioning.routers as router_module
+
+    monkeypatch.setattr(
+        router_module.api_settings, "API_BASE_PATH", "elsewhere/v{version}/"
+    )
     assert (
         VersionedRouterVersioning().determine_version(
             type("Request", (), {"resolver_match": match})()
