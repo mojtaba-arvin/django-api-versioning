@@ -274,3 +274,20 @@ def test_default_registry_is_initialized_in_a_fresh_interpreter():
         capture_output=True,
         text=True,
     )
+
+
+
+def test_router_snapshot_metadata_names_are_runtime_contract():
+    """Exercise each router metadata key through the snapshot helper at runtime."""
+    expected = (
+        "_django_api_versioning_source_version",
+        "_django_api_versioning_route_version",
+        "_django_api_versioning_logical_endpoint",
+        "_django_api_versioning_router_owner",
+        "_django_api_versioning_router_prefix",
+        "_django_api_versioning_router_trailing_slash",
+        "_django_api_versioning_registry_owner",
+    )
+    actual = registry_module._pattern_state_attributes()
+    assert actual == expected
+    assert len(actual) == len(set(actual))
