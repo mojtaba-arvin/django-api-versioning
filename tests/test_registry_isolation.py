@@ -172,10 +172,15 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
     # assignment is not re-executed by a test selected after collection.
     original_module_state = registry_module.__dict__.copy()
     try:
-        # Mutmut patches the source file after pytest collection. Reload here
-        # so the selected test executes the mutated initializer's code object,
-        # rather than the pre-mutation function retained in sys.modules.
-        importlib.reload(registry_module)
+        # Mutmut patches the source file after pytest collection. Compile the
+        # current source explicitly: importlib.reload() may reuse a timestamp-
+        # valid .pyc and retain the pre-mutation initializer bytecode.
+        with open(registry_module.__file__, encoding="utf-8") as source_file:
+            module_source = source_file.read()
+        exec(
+            compile(module_source, registry_module.__file__, "exec"),
+            registry_module.__dict__,
+        )
         registry_module.registry = None
         registry_module._initialize_default_registry()
         # Reload creates a fresh class object; compare against the class from
