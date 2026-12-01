@@ -211,8 +211,20 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
             sys.executable,
             "-c",
             (
-                "from django_api_versioning.registry import UrlRegistry, registry; "
-                "assert isinstance(registry, UrlRegistry)"
+                "from importlib import import_module; "
+                "module = import_module('django_api_versioning.registry'); "
+                "expected = ("
+                "'_django_api_versioning_source_version', "
+                "'_django_api_versioning_route_version', "
+                "'_django_api_versioning_logical_endpoint', "
+                "'_django_api_versioning_router_owner', "
+                "'_django_api_versioning_router_prefix', "
+                "'_django_api_versioning_router_trailing_slash', "
+                "'_django_api_versioning_registry_owner'); "
+                "assert module._PATTERN_STATE_ATTRIBUTES == expected; "
+                "module.registry = None; "
+                "module._initialize_default_registry(); "
+                "assert isinstance(module.registry, module.UrlRegistry)"
             ),
         ],
         check=True,
