@@ -89,7 +89,11 @@ jobs:
       - name: Install pinned oasdiff
         run: |
           archive="$RUNNER_TEMP/oasdiff_1.38.0_linux_amd64.tar.gz"
-          curl -fsSL \
+          # GitHub release assets can intermittently return CDN errors (for example
+          # HTTP 618). Retry boundedly, but keep the pinned checksum mandatory.
+          curl --fail --silent --show-error --location \
+            --retry 5 --retry-all-errors --retry-delay 2 --retry-max-time 90 \
+            --connect-timeout 15 --max-time 120 \
             https://github.com/oasdiff/oasdiff/releases/download/v1.38.0/oasdiff_1.38.0_linux_amd64.tar.gz \
             -o "$archive"
           echo "613037fd6a1d3362a1b742d6d86c338c0eb5ab3511f4942ce3948e78720ea2da  $archive" | sha256sum --check
