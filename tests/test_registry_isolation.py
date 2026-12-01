@@ -183,7 +183,9 @@ def test_registry_snapshot_captures_router_pattern_metadata():
     custom.register_urlpattern(pattern, route_version=1)
 
     saved_patterns = custom._capture_state()[-1]
-    captured = next(attributes for saved, attributes in saved_patterns if saved is pattern)
+    captured = next(
+        attributes for saved, attributes in saved_patterns if saved is pattern
+    )
     for attribute, value in expected.items():
         assert captured[attribute] is value
 
@@ -236,7 +238,9 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
         registry_module.VersionRangeError
         is registry_module._exceptions.VersionRangeError
     )
-    assert registry_module.VersionTypeError is registry_module._exceptions.VersionTypeError
+    assert (
+        registry_module.VersionTypeError is registry_module._exceptions.VersionTypeError
+    )
     assert registry_module._MISSING_ATTRIBUTE is not None
     assert (
         registry_module._MISSING_ATTRIBUTE
