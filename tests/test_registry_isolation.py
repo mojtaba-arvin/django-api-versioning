@@ -2,6 +2,8 @@
 
 import importlib
 import inspect
+import subprocess
+import sys
 
 import pytest
 from django.http import HttpResponse
@@ -155,14 +157,27 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
             "_django_api_versioning_router_trailing_slash",
             "_django_api_versioning_registry_owner",
         )
-        assert registry_module.InvalidVersionError is registry_module._exceptions.InvalidVersionError
-        assert registry_module.VersionRangeError is registry_module._exceptions.VersionRangeError
-        assert registry_module.VersionTypeError is registry_module._exceptions.VersionTypeError
+        assert (
+            registry_module.InvalidVersionError
+            is registry_module._exceptions.InvalidVersionError
+        )
+        assert (
+            registry_module.VersionRangeError
+            is registry_module._exceptions.VersionRangeError
+        )
+        assert (
+            registry_module.VersionTypeError
+            is registry_module._exceptions.VersionTypeError
+        )
         assert registry_module._MISSING_ATTRIBUTE is not None
-        assert registry_module._MISSING_ATTRIBUTE is not registry_module._registry_owner_attribute_name()
+        assert (
+            registry_module._MISSING_ATTRIBUTE
+            is not registry_module._registry_owner_attribute_name()
+        )
         assert (
             inspect.signature(registry_module._optional_operation_action)
-            .parameters["allow_unmapped_method"].default
+            .parameters["allow_unmapped_method"]
+            .default
             is False
         )
         assert isinstance(registry_module.registry, registry_module.UrlRegistry)
@@ -173,3 +188,20 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
     finally:
         registry_module.__dict__.clear()
         registry_module.__dict__.update(original_module_state)
+
+
+def test_default_registry_is_initialized_in_a_fresh_interpreter():
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from django_api_versioning.registry import UrlRegistry, registry; "
+                "assert isinstance(registry, UrlRegistry); "
+                "assert registry.urlpatterns == []"
+            ),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
