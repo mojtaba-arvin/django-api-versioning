@@ -221,7 +221,7 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
     )
 
     assert isinstance(registry, UrlRegistry)
-    assert registry_module._PATTERN_STATE_ATTRIBUTES == (
+    assert registry_module._pattern_state_attributes() == (
         "_django_api_versioning_source_version",
         "_django_api_versioning_route_version",
         "_django_api_versioning_logical_endpoint",
