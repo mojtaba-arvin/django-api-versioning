@@ -191,6 +191,10 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
 
 
 def test_default_registry_is_initialized_in_a_fresh_interpreter():
+    # Assert the module-level import in this test process as well as a fresh one.
+    # Mutmut runs this test against the mutated module; a subprocess would import
+    # the pristine source tree and could otherwise miss the singleton mutation.
+    assert isinstance(registry, UrlRegistry)
     subprocess.run(
         [
             sys.executable,
