@@ -3795,19 +3795,33 @@ def test_mutation100_router_rejects_boolean_route_version_from_resolver_trace(
 ):
     import django_api_versioning.routers as router_module
 
-    versioning = VersionedRouterVersioning()
-    versioning.default_version = None
-    versioning.allowed_versions = ["True"]
+    target = UrlRegistry()
+    pattern = path("api/v2/orders/", _view, name="order-list")
+    target.register_urlpattern(
+        pattern,
+        source_version=2,
+        route_version=2,
+        logical_endpoint="orders:order-list",
+    )
     monkeypatch.setattr(
-        router_module.registry,
+        target,
         "get_resolved_route_version_for_match",
         lambda match: (True, True),
     )
+    monkeypatch.setattr(
+        router_module.api_settings, "API_BASE_PATH", "elsewhere/v{version}/"
+    )
+
+    versioning = VersionedRouterVersioning()
+    versioning.default_version = None
+    versioning.allowed_versions = ["True"]
     request = SimpleNamespace(
         resolver_match=SimpleNamespace(
             route="api/v2/orders/",
+            func=pattern.callback,
+            url_name=pattern.name,
             namespace="v2",
-            tried=(),
+            tried=[[pattern]],
         )
     )
 
