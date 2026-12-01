@@ -170,14 +170,19 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
     # Exercise the initializer after the module has loaded. Mutmut applies this
     # assignment mutation to the initializer's code path; a direct module-level
     # assignment is not re-executed by a test selected after collection.
-    original_registry = registry_module.registry
+    original_module_state = registry_module.__dict__.copy()
     try:
+        # Mutmut patches the source file after pytest collection. Reload here
+        # so the selected test executes the mutated initializer's code object,
+        # rather than the pre-mutation function retained in sys.modules.
+        importlib.reload(registry_module)
         registry_module.registry = None
         registry_module._initialize_default_registry()
         assert isinstance(registry_module.registry, UrlRegistry)
         assert registry_module.registry is not None
     finally:
-        registry_module.registry = original_registry
+        registry_module.__dict__.clear()
+        registry_module.__dict__.update(original_module_state)
 
     assert isinstance(registry, UrlRegistry)
 
