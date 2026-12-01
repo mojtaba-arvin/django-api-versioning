@@ -178,7 +178,9 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
         importlib.reload(registry_module)
         registry_module.registry = None
         registry_module._initialize_default_registry()
-        assert isinstance(registry_module.registry, UrlRegistry)
+        # Reload creates a fresh class object; compare against the class from
+        # the reloaded module rather than the pre-collection imported alias.
+        assert isinstance(registry_module.registry, registry_module.UrlRegistry)
         assert registry_module.registry is not None
     finally:
         registry_module.__dict__.clear()
