@@ -2,6 +2,7 @@
 
 import importlib
 import inspect
+from pathlib import Path
 
 
 def test_registry_module_initialization_contract_is_executable_under_coverage():
@@ -9,6 +10,17 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
     module = importlib.import_module("django_api_versioning.registry")
     original_module_state = module.__dict__.copy()
     try:
+        # Mutmut can preserve a timestamp-valid .pyc after changing source. Compile
+        # the checked-out source directly so import-time mutations are observable.
+        source = Path(module.__file__).read_text(encoding="utf-8")
+        namespace = {
+            "__name__": module.__name__,
+            "__package__": module.__package__,
+            "__file__": module.__file__,
+        }
+        exec(compile(source, module.__file__, "exec"), namespace)
+        assert isinstance(namespace["registry"], namespace["UrlRegistry"])
+
         # Reload executes the source while this test's coverage context is active.
         # This makes import-time compatibility assignments observable to mutmut,
         # unlike assertions against values initialized during test collection.
@@ -31,7 +43,9 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         assert reloaded.VersionRangeError is reloaded._exceptions.VersionRangeError
         assert reloaded.VersionTypeError is reloaded._exceptions.VersionTypeError
         assert reloaded._MISSING_ATTRIBUTE is not None
-        assert reloaded._MISSING_ATTRIBUTE is not reloaded._registry_owner_attribute_name()
+        assert (
+            reloaded._MISSING_ATTRIBUTE is not reloaded._registry_owner_attribute_name()
+        )
         assert (
             inspect.signature(reloaded._optional_operation_action)
             .parameters["allow_unmapped_method"]
