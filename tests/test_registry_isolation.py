@@ -276,7 +276,6 @@ def test_default_registry_is_initialized_in_a_fresh_interpreter():
     )
 
 
-
 def test_router_snapshot_metadata_names_are_runtime_contract():
     """Exercise each router metadata key through the snapshot helper at runtime."""
     expected = (
@@ -291,3 +290,4 @@ def test_router_snapshot_metadata_names_are_runtime_contract():
     actual = registry_module._pattern_state_attributes()
     assert actual == expected
     assert len(actual) == len(set(actual))
+    assert registry_module._PATTERN_STATE_ATTRIBUTES == expected
