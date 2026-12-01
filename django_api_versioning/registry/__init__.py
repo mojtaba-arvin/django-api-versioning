@@ -69,6 +69,11 @@ def _pattern_state_attributes() -> tuple[str, ...]:
         _registry_owner_attribute_name(),
     )
 
+# Compatibility alias retained for existing internal integrations and tests.
+# Runtime snapshot capture uses the helper above so mutation coverage observes
+# each metadata key in the transaction's execution context.
+_PATTERN_STATE_ATTRIBUTES = _pattern_state_attributes()
+
 
 ViewType = Callable[..., HttpResponse] | type[View]
 
