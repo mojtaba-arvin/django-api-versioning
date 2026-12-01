@@ -167,10 +167,18 @@ def test_versioned_router_uses_its_explicit_registry(monkeypatch):
 
 
 def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
-    # Check the imported module before reload: mutmut selects this test for the
-    # module-level singleton assignment, and reload would otherwise repair a
-    # mutated `registry = None` before the assertion could observe it.
-    assert isinstance(registry_module.registry, UrlRegistry)
+    # Exercise the initializer after the module has loaded. Mutmut applies this
+    # assignment mutation to the initializer's code path; a direct module-level
+    # assignment is not re-executed by a test selected after collection.
+    original_registry = registry_module.registry
+    try:
+        registry_module.registry = None
+        registry_module._initialize_default_registry()
+        assert isinstance(registry_module.registry, UrlRegistry)
+        assert registry_module.registry is not None
+    finally:
+        registry_module.registry = original_registry
+
     assert isinstance(registry, UrlRegistry)
 
     # Reload inside the test so coverage contexts attribute the tuple's source
