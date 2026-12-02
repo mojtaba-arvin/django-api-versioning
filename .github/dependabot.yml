@@ -21,6 +21,7 @@ updates:
       python-dependencies:
         patterns:
           - "*"
+    # Keep generated subjects compatible with the strict Conventional Commit policy.
     commit-message:
       prefix: "chore(deps)"
 
