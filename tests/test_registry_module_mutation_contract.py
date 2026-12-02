@@ -44,6 +44,15 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         exec(compile(source, module.__file__, "exec"), namespace)
         assert isinstance(namespace["registry"], namespace["UrlRegistry"])
 
+        # Execute the initializer compiled from the mutation-selected source in
+        # this same namespace. Calling the already-imported module function can
+        # accidentally exercise its pre-mutation object and let an initializer
+        # mutant survive this test's coverage selection.
+        namespace["registry"] = None
+        initialized_from_source = namespace["_initialize_default_registry"]()
+        assert initialized_from_source is namespace["registry"]
+        assert isinstance(initialized_from_source, namespace["UrlRegistry"])
+
         # Do not reload this module: mutmut replaces the initializer in the
         # already-imported module object. Reloading here would restore the
         # unmutated source implementation and mask the mutation from the
