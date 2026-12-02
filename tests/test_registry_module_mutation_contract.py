@@ -29,8 +29,9 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         # checkout source remains unmodified while the campaign is running, so
         # compiling it would silently test the original implementation and let
         # an initializer mutant survive. Prefer the active overlay when present.
+        repository_root = Path(__file__).resolve().parents[1]
         mutant_source_path = (
-            Path.cwd()
+            repository_root
             / "mutants"
             / "django_api_versioning"
             / "registry"
