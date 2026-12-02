@@ -167,6 +167,53 @@ def test_allows_only_canonical_automation_author_with_explicit_label(login) -> N
     assert module.validate(pr(labels=[module.AUTO_LABEL]), [item]) == []
 
 
+def verified_dependabot_web_flow_commit() -> dict:
+    item = automation_commit("dependabot[bot]")
+    item["commit"]["committer"] = {"name": "GitHub", "email": "noreply@github.com"}
+    item["committer"] = {"login": "web-flow", "type": "User"}
+    item["commit"]["verification"] = {"verified": True}
+    return item
+
+
+def test_allows_verified_dependabot_web_flow_committer_with_explicit_label() -> None:
+    item = verified_dependabot_web_flow_commit()
+    assert module.validate(pr(labels=[module.AUTO_LABEL]), [item]) == []
+
+
+def test_rejects_dependabot_web_flow_committer_without_verified_signature() -> None:
+    item = verified_dependabot_web_flow_commit()
+    item["commit"]["verification"]["verified"] = False
+    assert any(
+        "bot/agent author rejected" in error
+        for error in module.validate(pr(labels=[module.AUTO_LABEL]), [item])
+    )
+
+
+def test_rejects_dependabot_web_flow_committer_with_noncanonical_metadata() -> None:
+    item = verified_dependabot_web_flow_commit()
+    item["commit"]["committer"]["email"] = "attacker@example.org"
+    assert any(
+        "bot/agent author rejected" in error
+        for error in module.validate(pr(labels=[module.AUTO_LABEL]), [item])
+    )
+
+
+def test_rejects_dependabot_web_flow_committer_with_bot_account_type() -> None:
+    item = verified_dependabot_web_flow_commit()
+    item["committer"]["type"] = "Bot"
+    assert any(
+        "bot/agent author rejected" in error
+        for error in module.validate(pr(labels=[module.AUTO_LABEL]), [item])
+    )
+
+
+def test_rejects_verified_dependabot_web_flow_committer_without_label() -> None:
+    item = verified_dependabot_web_flow_commit()
+    assert any(
+        "bot/agent author rejected" in error for error in module.validate(pr(), [item])
+    )
+
+
 def test_rejects_automation_without_explicit_label() -> None:
     item = automation_commit()
     assert any(
