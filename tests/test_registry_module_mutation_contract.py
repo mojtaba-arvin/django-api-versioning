@@ -43,10 +43,12 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         exec(compile(source, module.__file__, "exec"), namespace)
         assert isinstance(namespace["registry"], namespace["UrlRegistry"])
 
-        # Reload executes the source while this test's coverage context is active.
-        # This makes import-time compatibility assignments observable to mutmut,
-        # unlike assertions against values initialized during test collection.
-        reloaded = importlib.reload(module)
+        # Do not reload this module: mutmut replaces the initializer in the
+        # already-imported module object. Reloading here would restore the
+        # unmutated source implementation and mask the mutation from the
+        # coverage-selected test. Keep the existing function object and exercise
+        # it directly below, in this test's own coverage context.
+        reloaded = module
         expected_attributes = (
             "_django_api_versioning_source_version",
             "_django_api_versioning_route_version",
@@ -57,7 +59,6 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
             "_django_api_versioning_registry_owner",
         )
         assert reloaded._PATTERN_STATE_ATTRIBUTES == expected_attributes
-        assert isinstance(reloaded.registry, reloaded.UrlRegistry)
 
         # Keep every compatibility and runtime contract in this single test's
         # coverage context: mutmut selects this test for import-time mutants.
@@ -84,7 +85,7 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         assert initialized is reloaded.registry
         assert isinstance(initialized, reloaded.UrlRegistry)
     finally:
-        # Reloading a module rebinds its classes/functions. Restore the exact
-        # objects seen by the rest of the test process to avoid cross-test drift.
+        # Restore exact objects seen by the rest of the test process without
+        # re-importing the module and replacing the mutation-selected function.
         module.__dict__.clear()
         module.__dict__.update(original_module_state)
