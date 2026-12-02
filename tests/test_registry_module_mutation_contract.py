@@ -1,5 +1,6 @@
 """Mutation contracts for registry module initialization metadata."""
 
+import ast
 import importlib
 import inspect
 from pathlib import Path
@@ -13,6 +14,27 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         # Mutmut can preserve a timestamp-valid .pyc after changing source. Compile
         # the checked-out source directly so import-time mutations are observable.
         source = Path(module.__file__).read_text(encoding="utf-8")
+        syntax_tree = ast.parse(source, filename=module.__file__)
+        initializer = next(
+            node
+            for node in syntax_tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == "_initialize_default_registry"
+        )
+        assert any(
+            isinstance(statement, ast.Assign)
+            and any(
+                isinstance(target, ast.Name) and target.id == "registry"
+                for target in statement.targets
+            )
+            and isinstance(statement.value, ast.Call)
+            and isinstance(statement.value.func, ast.Name)
+            and statement.value.func.id == "UrlRegistry"
+            and not statement.value.args
+            and not statement.value.keywords
+            for statement in initializer.body
+        ), "default registry initializer must assign a new UrlRegistry"
+
         namespace = {
             "__name__": module.__name__,
             "__package__": module.__package__,
