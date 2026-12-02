@@ -198,9 +198,15 @@ def test_rejects_dependabot_web_flow_committer_with_noncanonical_metadata() -> N
     )
 
 
-def test_rejects_verified_dependabot_web_flow_committer_without_label() -> None:
+def test_rejects_dependabot_web_flow_committer_with_bot_account_type() -> None:
     item = verified_dependabot_web_flow_commit()
+    item["committer"]["type"] = "Bot"
     assert any(
+        "bot/agent author rejected" in error
+        for error in module.validate(pr(labels=[module.AUTO_LABEL]), [item])
+    )
+
+
         "bot/agent author rejected" in error
         for error in module.validate(pr(), [item])
     )
