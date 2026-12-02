@@ -19,11 +19,27 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         # source mutations if module.__file__ were used here.
         # Resolve the source relative to this checked-out test file, never the
         # import location: CI may have an older installed wheel on sys.path.
-        source_path = (
+        checkout_source_path = (
             Path(__file__).resolve().parents[1]
             / "django_api_versioning"
             / "registry"
             / "__init__.py"
+        )
+        # mutmut 2.x executes selected mutants from its overlay tree. The
+        # checkout source remains unmodified while the campaign is running, so
+        # compiling it would silently test the original implementation and let
+        # an initializer mutant survive. Prefer the active overlay when present.
+        mutant_source_path = (
+            Path.cwd()
+            / "mutants"
+            / "django_api_versioning"
+            / "registry"
+            / "__init__.py"
+        )
+        source_path = (
+            mutant_source_path
+            if mutant_source_path.is_file()
+            else checkout_source_path
         )
         source = source_path.read_text(encoding="utf-8")
         syntax_tree = ast.parse(source, filename=str(source_path))
