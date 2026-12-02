@@ -14,8 +14,17 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
     try:
         # Mutmut can preserve a timestamp-valid .pyc after changing source. Compile
         # the checked-out source directly so import-time mutations are observable.
-        source = Path(module.__file__).read_text(encoding="utf-8")
-        syntax_tree = ast.parse(source, filename=module.__file__)
+        # Mutmut operates on the repository checkout. The imported package can
+        # resolve from an installed wheel/site-packages copy, which would hide
+        # source mutations if module.__file__ were used here.
+        source_path = (
+            Path(__file__).resolve().parents[1]
+            / "django_api_versioning"
+            / "registry"
+            / "__init__.py"
+        )
+        source = source_path.read_text(encoding="utf-8")
+        syntax_tree = ast.parse(source, filename=str(source_path))
         initializer = next(
             node
             for node in syntax_tree.body
@@ -39,9 +48,9 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         namespace = {
             "__name__": module.__name__,
             "__package__": module.__package__,
-            "__file__": module.__file__,
+            "__file__": str(source_path),
         }
-        exec(compile(source, module.__file__, "exec"), namespace)
+        exec(compile(source, str(source_path), "exec"), namespace)
         assert isinstance(namespace["registry"], namespace["UrlRegistry"])
 
         # Execute the initializer compiled from the mutation-selected source in
