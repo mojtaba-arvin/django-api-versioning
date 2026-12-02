@@ -58,8 +58,9 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         )
 
         reloaded.registry = None
-        reloaded._initialize_default_registry()
-        assert isinstance(reloaded.registry, reloaded.UrlRegistry)
+        initialized = reloaded._initialize_default_registry()
+        assert initialized is reloaded.registry
+        assert isinstance(initialized, reloaded.UrlRegistry)
     finally:
         # Reloading a module rebinds its classes/functions. Restore the exact
         # objects seen by the rest of the test process to avoid cross-test drift.
