@@ -207,6 +207,9 @@ def test_rejects_dependabot_web_flow_committer_with_bot_account_type() -> None:
     )
 
 
+def test_rejects_verified_dependabot_web_flow_committer_without_label() -> None:
+    item = verified_dependabot_web_flow_commit()
+    assert any(
         "bot/agent author rejected" in error
         for error in module.validate(pr(), [item])
     )
