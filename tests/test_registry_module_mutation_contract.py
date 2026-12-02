@@ -17,6 +17,8 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         # Mutmut operates on the repository checkout. The imported package can
         # resolve from an installed wheel/site-packages copy, which would hide
         # source mutations if module.__file__ were used here.
+        # Resolve the source relative to this checked-out test file, never the
+        # import location: CI may have an older installed wheel on sys.path.
         source_path = (
             Path(__file__).resolve().parents[1]
             / "django_api_versioning"
