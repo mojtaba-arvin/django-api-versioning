@@ -73,7 +73,7 @@ def is_bot(name, email, login=None, account_type=None):
 
 
 def _is_allowed_automation(item, allow_automation):
-    """Allow only explicitly labelled commits with canonical GitHub bot authors."""
+    """Allow only labelled, canonical GitHub automation commit identities."""
     if not allow_automation:
         return False
     author = item.get("author") or {}
@@ -81,18 +81,38 @@ def _is_allowed_automation(item, allow_automation):
     expected = AUTOMATION_IDENTITIES.get(login)
     if expected is None or author.get("type") != "Bot":
         return False
+
     commit = item.get("commit") or {}
     commit_author = commit.get("author") or {}
     commit_committer = commit.get("committer") or {}
     github_committer = item.get("committer") or {}
     expected_name, expected_email = expected
-    return (
+    canonical_author = (
+        commit_author.get("name") == expected_name
+        and (commit_author.get("email") or "").lower() == expected_email.lower()
+    )
+    if not canonical_author:
+        return False
+
+    # GitHub Actions commits use the same canonical bot identity for author and
+    # committer. Dependabot's signed commits instead expose GitHub/web-flow as
+    # the committer in the PR commits API. Accept only that exact verified form.
+    if (
         github_committer.get("login") == login
         and github_committer.get("type") == "Bot"
-        and commit_author.get("name") == expected_name
-        and (commit_author.get("email") or "").lower() == expected_email.lower()
         and commit_committer.get("name") == expected_name
         and (commit_committer.get("email") or "").lower() == expected_email.lower()
+    ):
+        return True
+
+    verification = commit.get("verification") or {}
+    return (
+        login == "dependabot[bot]"
+        and github_committer.get("login") == "web-flow"
+        and github_committer.get("type") == "User"
+        and commit_committer.get("name") == "GitHub"
+        and (commit_committer.get("email") or "").lower() == "noreply@github.com"
+        and verification.get("verified") is True
     )
 
 
