@@ -14,31 +14,35 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
     try:
         # Mutmut can preserve a timestamp-valid .pyc after changing source. Compile
         # the checked-out source directly so import-time mutations are observable.
-        # Mutmut operates on the repository checkout. The imported package can
-        # resolve from an installed wheel/site-packages copy, which would hide
-        # source mutations if module.__file__ were used here.
-        # Resolve the source relative to this checked-out test file, never the
-        # import location: CI may have an older installed wheel on sys.path.
-        checkout_source_path = (
-            Path(__file__).resolve().parents[1]
-            / "django_api_versioning"
-            / "registry"
-            / "__init__.py"
+        # mutmut 2.x can run pytest from either the checkout root or its
+        # overlay root. Resolve the overlay from both locations: when tests are
+        # loaded from mutants/tests, the overlay package is a sibling of tests
+        # rather than a child named mutants.
+        test_root = Path(__file__).resolve().parents[1]
+        search_roots = (Path.cwd(), test_root, *test_root.parents)
+        mutant_candidates = []
+        for root in search_roots:
+            mutant_candidates.extend(
+                (
+                    root
+                    / "mutants"
+                    / "django_api_versioning"
+                    / "registry"
+                    / "__init__.py",
+                    root / "django_api_versioning" / "registry" / "__init__.py",
+                )
+            )
+        mutant_source_path = next(
+            (candidate for candidate in mutant_candidates if candidate.is_file()),
+            None,
         )
-        # mutmut 2.x executes selected mutants from its overlay tree. The
-        # checkout source remains unmodified while the campaign is running, so
-        # compiling it would silently test the original implementation and let
-        # an initializer mutant survive. Prefer the active overlay when present.
-        repository_root = Path(__file__).resolve().parents[1]
-        mutant_source_path = (
-            repository_root
-            / "mutants"
-            / "django_api_versioning"
-            / "registry"
-            / "__init__.py"
+        checkout_source_path = (
+            test_root / "django_api_versioning" / "registry" / "__init__.py"
         )
         source_path = (
-            mutant_source_path if mutant_source_path.is_file() else checkout_source_path
+            mutant_source_path
+            if mutant_source_path is not None
+            else checkout_source_path
         )
         source = source_path.read_text(encoding="utf-8")
         syntax_tree = ast.parse(source, filename=str(source_path))
