@@ -81,7 +81,9 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
             property,
         )
 
-        initializer_instructions = tuple(dis.get_instructions(reloaded._initialize_default_registry))
+        initializer_instructions = tuple(
+            dis.get_instructions(reloaded._initialize_default_registry)
+        )
         assert any(
             instruction.opname in {"LOAD_GLOBAL", "LOAD_NAME"}
             and instruction.argval == "UrlRegistry"
