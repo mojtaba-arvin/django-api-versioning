@@ -677,11 +677,12 @@ class UrlRegistry:
 registry: UrlRegistry
 
 
-def _initialize_default_registry() -> None:
-    """Initialize the compatibility registry through a testable code path."""
+def _initialize_default_registry() -> UrlRegistry:
+    """Initialize and return the compatibility registry singleton."""
 
     global registry
     registry = UrlRegistry()
+    return registry
 
 
 _initialize_default_registry()
