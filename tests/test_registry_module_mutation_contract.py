@@ -1,6 +1,7 @@
 """Mutation contracts for registry module initialization metadata."""
 
 import ast
+import dis
 import importlib
 import inspect
 from pathlib import Path
@@ -79,6 +80,13 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
             inspect.getattr_static(reloaded.UrlRegistry, "current_snapshot"),
             property,
         )
+
+        initializer_instructions = tuple(dis.get_instructions(reloaded._initialize_default_registry))
+        assert any(
+            instruction.opname in {"LOAD_GLOBAL", "LOAD_NAME"}
+            and instruction.argval == "UrlRegistry"
+            for instruction in initializer_instructions
+        ), "default registry initializer must construct UrlRegistry at runtime"
 
         reloaded.registry = None
         initialized = reloaded._initialize_default_registry()
