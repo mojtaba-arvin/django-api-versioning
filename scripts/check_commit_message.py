@@ -67,6 +67,13 @@ def validate_commit_message(message: str) -> list[str]:
             )
 
         summary = match.group("subject")
+        if commit_type == "merge" and not (
+            summary.startswith("synchronize ")
+            and summary.endswith(" with protected main")
+        ):
+            errors.append(
+                "merge type is reserved for synchronizing a topic branch with protected main"
+            )
         if summary != summary.strip():
             errors.append("summary must not have leading or trailing whitespace")
         if not re.match(r"^[a-z0-9]", summary):
