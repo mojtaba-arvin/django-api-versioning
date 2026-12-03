@@ -68,7 +68,8 @@ def validate_commit_message(message: str) -> list[str]:
 
         summary = match.group("subject")
         if commit_type == "merge" and not (
-            summary.startswith("synchronize ")
+            match.group("scope") is None
+            and summary.startswith("synchronize ")
             and summary.endswith(" with protected main")
         ):
             errors.append(
