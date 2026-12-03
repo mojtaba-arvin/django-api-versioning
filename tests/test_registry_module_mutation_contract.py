@@ -4,6 +4,7 @@ import ast
 import dis
 import importlib
 import inspect
+import sys
 from pathlib import Path
 
 
@@ -164,6 +165,28 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         initialized = reloaded._initialize_default_registry()
         assert initialized is reloaded.registry
         assert isinstance(initialized, reloaded.UrlRegistry)
+
+        # The test suite may have imported the registry before mutmut applies
+        # an import-time mutation. Evict the package and all its submodules,
+        # then import it afresh through the active import path so the mutated
+        # initializer is executed rather than reusing a cached module object.
+        package_prefix = "django_api_versioning"
+        original_modules = {
+            name: loaded
+            for name, loaded in tuple(sys.modules.items())
+            if name == package_prefix or name.startswith(package_prefix + ".")
+        }
+        try:
+            for name in original_modules:
+                sys.modules.pop(name, None)
+            fresh_module = importlib.import_module("django_api_versioning.registry")
+            assert isinstance(fresh_module.registry, fresh_module.UrlRegistry)
+        finally:
+            for name in tuple(sys.modules):
+                if name == package_prefix or name.startswith(package_prefix + "."):
+                    sys.modules.pop(name, None)
+            sys.modules.update(original_modules)
+
     finally:
         # Restore exact objects seen by the rest of the test process without
         # re-importing the module and replacing the mutation-selected function.
