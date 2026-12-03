@@ -40,6 +40,7 @@ def test_accept_version_header_rewrites_before_url_resolution():
     assert request.original_path_info == "/api/orders/"
     assert request.api_version == 2
     assert request.version == "2"
+    assert request._django_api_version_negotiated is True
     assert "Accept-Version" in response["Vary"]
     assert "Accept" in response["Vary"]
 
