@@ -178,22 +178,20 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         # an import-time mutation. Evict the package and all its submodules,
         # then import it afresh through the active import path so the mutated
         # initializer is executed rather than reusing a cached module object.
-        package_prefix = "django_api_versioning"
-        original_modules = {
-            name: loaded
-            for name, loaded in tuple(sys.modules.items())
-            if name == package_prefix or name.startswith(package_prefix + ".")
-        }
+        registry_module_name = "django_api_versioning.registry"
+        original_registry_module = sys.modules.pop(registry_module_name, None)
         try:
-            for name in original_modules:
-                sys.modules.pop(name, None)
-            fresh_module = importlib.import_module("django_api_versioning.registry")
+            # Keep the package and its sibling modules cached. Evicting the
+            # entire package tree re-imports decorators and resolution while
+            # this one test context is active, falsely attributing unrelated
+            # import-time lines to this registry-only contract test. That
+            # polluted mutmut's test selection for every downstream shard.
+            fresh_module = importlib.import_module(registry_module_name)
             assert isinstance(fresh_module.registry, fresh_module.UrlRegistry)
         finally:
-            for name in tuple(sys.modules):
-                if name == package_prefix or name.startswith(package_prefix + "."):
-                    sys.modules.pop(name, None)
-            sys.modules.update(original_modules)
+            sys.modules.pop(registry_module_name, None)
+            if original_registry_module is not None:
+                sys.modules[registry_module_name] = original_registry_module
 
     finally:
         # Restore exact objects seen by the rest of the test process without
