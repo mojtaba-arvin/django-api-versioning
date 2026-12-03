@@ -29,13 +29,19 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         for root in search_roots:
             candidates.extend(
                 (
-                    root / "mutants" / "django_api_versioning" / "registry" / "__init__.py",
+                    root
+                    / "mutants"
+                    / "django_api_versioning"
+                    / "registry"
+                    / "__init__.py",
                     root / "django_api_versioning" / "registry" / "__init__.py",
                 )
             )
-        unique_candidates = tuple(dict.fromkeys(
-            candidate.resolve() for candidate in candidates if candidate.is_file()
-        ))
+        unique_candidates = tuple(
+            dict.fromkeys(
+                candidate.resolve() for candidate in candidates if candidate.is_file()
+            )
+        )
         checkout_source_path = (
             test_root / "django_api_versioning" / "registry" / "__init__.py"
         )
@@ -72,9 +78,11 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         source_path = (
             mutated_candidates[0]
             if mutated_candidates
-            else module_source
-            if module_source in unique_candidates
-            else checkout_source_path
+            else (
+                module_source
+                if module_source in unique_candidates
+                else checkout_source_path
+            )
         )
         source = source_path.read_text(encoding="utf-8")
         syntax_tree = ast.parse(source, filename=str(source_path))
