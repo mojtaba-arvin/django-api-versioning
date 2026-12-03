@@ -1006,6 +1006,7 @@ def test_lifecycle_exception_skips_response_processing():
     assert request._django_api_version_lifecycle_state[0] == 2
     assert response_processing == []
 
+
 @pytest.mark.parametrize(
     ("request_path", "expected_version"),
     [
@@ -1024,3 +1025,12 @@ def test_unresolved_path_fallback_requires_one_distinct_version(
 
     assert _extract_version(request) == expected_version
 
+
+
+def test_invalid_generic_request_version_falls_back_to_unambiguous_path():
+    from django_api_versioning.lifecycle import _extract_version
+
+    request = RequestFactory().get("/api/v2/missing/")
+    request.version = True
+
+    assert _extract_version(request) == 2
