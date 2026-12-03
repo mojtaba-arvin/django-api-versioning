@@ -12,7 +12,7 @@ type(scope)!: lowercase imperative summary
 ```
 
 - `type` is required and must be one of: `feat`, `fix`, `docs`, `test`,
-  `refactor`, `style`, `perf`, `build`, `ci`, `chore`, `revert`.
+  `refactor`, `style`, `perf`, `build`, `ci`, `chore`, `revert`, `merge` (reserved for topic-branch synchronization with protected `main`).
 - `scope` is optional. When present, use lowercase letters/digits separated by
   single `.`, `/`, or `-` characters; do not start or end with a separator.
 - `!` is optional and appears immediately before `: ` to mark a breaking change.
@@ -35,6 +35,7 @@ type(scope)!: lowercase imperative summary
 | `ci` | Change continuous-integration automation |
 | `chore` | Maintenance that does not fit a more specific type |
 | `revert` | Revert an earlier change |
+| `merge` | Synchronize a topic branch with its protected base; the summary must start with `synchronize ` and end with ` with protected main` |
 
 - Use imperative wording (for example, "add", "fix", "document", not "added" or
   "adding"). Imperative mood is a human writing/review convention: the validator
@@ -53,6 +54,7 @@ fix(negotiation): reject malformed version headers
 docs: explain request version selection
 perf(registry): reduce route lookup overhead
 feat(api)!: change the public routing contract
+merge: synchronize registry isolation with protected main
 
 feat(api): change the public routing contract
 
@@ -184,9 +186,13 @@ single required aggregate gate.
 - Existing history is not rewritten. The policy applies to new commits and PR titles.
 - If the PR workflow targets a branch other than `main`, adjust its branch filter
   and protect that actual target branch.
-- If merge commits or rebase merges are enabled, decide explicitly how final
-  integration commits are named and checked. The PR-title-as-final-subject guarantee
-  applies to squash merges.
+- A `merge`-type commit is reserved for synchronizing a topic branch with its
+  current protected base under strict up-to-date checks. Its summary must start
+  with `synchronize ` and end with ` with protected main`. Integrate the PR itself
+  with rebase merge so `main` remains linear; never use a merge commit to integrate
+  a PR into `main`.
+- If squash merges are enabled, the PR-title-as-final-subject guarantee applies to
+  squash merges.
 - For non-Python repositories, keep the policy but port the small validator to an
   already-supported runtime or invoke Python as a documented development dependency.
   Do not add a heavyweight commit-lint framework solely for this check.
