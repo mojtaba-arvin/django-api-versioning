@@ -31,7 +31,9 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         assert reloaded.VersionRangeError is reloaded._exceptions.VersionRangeError
         assert reloaded.VersionTypeError is reloaded._exceptions.VersionTypeError
         assert reloaded._MISSING_ATTRIBUTE is not None
-        assert reloaded._MISSING_ATTRIBUTE is not reloaded._registry_owner_attribute_name()
+        assert (
+            reloaded._MISSING_ATTRIBUTE is not reloaded._registry_owner_attribute_name()
+        )
         assert (
             inspect.signature(reloaded._optional_operation_action)
             .parameters["allow_unmapped_method"]
