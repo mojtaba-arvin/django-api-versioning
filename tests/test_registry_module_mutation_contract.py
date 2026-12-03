@@ -179,6 +179,13 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         # then import it afresh through the active import path so the mutated
         # initializer is executed rather than reusing a cached module object.
         registry_module_name = "django_api_versioning.registry"
+        package_module = sys.modules.get("django_api_versioning")
+        had_package_attribute = package_module is not None and hasattr(
+            package_module, "registry"
+        )
+        original_package_attribute = (
+            getattr(package_module, "registry") if had_package_attribute else None
+        )
         original_registry_module = sys.modules.pop(registry_module_name, None)
         try:
             # Keep the package and its sibling modules cached. Evicting the
@@ -192,6 +199,11 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
             sys.modules.pop(registry_module_name, None)
             if original_registry_module is not None:
                 sys.modules[registry_module_name] = original_registry_module
+            if package_module is not None:
+                if had_package_attribute:
+                    package_module.registry = original_package_attribute
+                else:
+                    package_module.__dict__.pop("registry", None)
 
     finally:
         # Restore exact objects seen by the rest of the test process without
