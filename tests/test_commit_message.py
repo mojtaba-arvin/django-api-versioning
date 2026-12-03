@@ -19,6 +19,7 @@ EXPECTED_TYPES = {
     "ci",
     "chore",
     "revert",
+    "merge",
 }
 
 
