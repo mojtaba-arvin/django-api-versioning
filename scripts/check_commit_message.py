@@ -26,6 +26,7 @@ ALLOWED_TYPES = frozenset(
         "ci",
         "chore",
         "revert",
+        "merge",
     }
 )
 HEADER = re.compile(

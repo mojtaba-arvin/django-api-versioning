@@ -107,7 +107,7 @@ Prefer a small number of commits, each representing one coherent and independent
 
 Use the repository's Conventional Commit policy for every commit subject and PR title. The PR title becomes the final commit subject under squash merging. The complete, executable contract—including the allowed type list, scope grammar, breaking-change footer, examples, validator behavior, and adoption guide—is maintained in [docs/commit-message-policy.md](docs/commit-message-policy.md).
 
-Allowed types are `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `perf`, `build`, `ci`, `chore`, and `revert`. Scope is optional. Use a lowercase imperative summary, allowing standard all-uppercase acronyms such as API, HTTP, and CLI; no trailing period, and keep the complete subject at or below 100 characters. Imperative mood is reviewed as a writing convention; the validator enforces deterministic syntax and lowercase rules rather than guessing English grammar. Use `!` and/or a non-empty `BREAKING CHANGE:` footer for breaking changes.
+Allowed types are `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `perf`, `build`, `ci`, `chore`, `revert`, and `merge`. The `merge` type is reserved for history-preserving synchronization of a topic branch with its current base; it must not be used to integrate a PR into `main`. Scope is optional. Use a lowercase imperative summary, allowing standard all-uppercase acronyms such as API, HTTP, and CLI; no trailing period, and keep the complete subject at or below 100 characters. Imperative mood is reviewed as a writing convention; the validator enforces deterministic syntax and lowercase rules rather than guessing English grammar. Use `!` and/or a non-empty `BREAKING CHANGE:` footer for breaking changes.
 
 Examples:
 
@@ -156,7 +156,7 @@ This is a single-maintainer repository; requiring an approval from the same main
 
 ## Merge and branch cleanup
 
-Use **rebase merge for multi-commit PRs** so each reviewed commit remains visible on `main`. Squash is permitted only when the change is intentionally represented by one commit; merge commits are not permitted because `main` requires linear history. Every commit subject must satisfy the Conventional Commit validator. The PR title becomes the final commit subject only when squash merging.
+Use **rebase merge for multi-commit PRs** so each reviewed commit remains visible on `main`. Squash is permitted only when the change is intentionally represented by one commit. Do not integrate PRs into `main` with merge commits because `main` requires linear history. A topic branch may contain a `merge`-type synchronization commit when strict up-to-date checks require incorporating the current base without rewriting existing history; this does not change the required rebase merge into `main`. Every commit subject must satisfy the Conventional Commit validator. The PR title becomes the final commit subject only when squash merging.
 
 The active `Protect main` ruleset permits rebase and squash, requires the `PR gate` status check with strict up-to-date policy, and requires review-thread resolution. Before merging, verify that the PR head is based on the latest `main` and that the required gate passed for that exact head. A successful check from an older head or older base is not sufficient.
 
