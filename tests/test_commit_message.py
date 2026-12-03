@@ -28,7 +28,27 @@ def test_allowed_types_match_the_documented_contract():
 
 def test_accepts_every_documented_type():
     for commit_type in ALLOWED_TYPES:
-        assert validate_commit_message(f"{commit_type}: update routing behavior") == []
+        subject = (
+            "merge: synchronize registry isolation with protected main"
+            if commit_type == "merge"
+            else f"{commit_type}: update routing behavior"
+        )
+        assert validate_commit_message(subject) == []
+
+
+def test_merge_type_is_limited_to_topic_branch_synchronization():
+    assert (
+        validate_commit_message(
+            "merge: synchronize registry isolation with protected main"
+        )
+        == []
+    )
+    for subject in (
+        "merge: update routing behavior",
+        "merge: synchronize branch with main",
+        "merge(topic): synchronize registry isolation with protected main",
+    ):
+        assert validate_commit_message(subject), subject
 
 
 def test_accepts_scoped_and_unscoped_subjects():
