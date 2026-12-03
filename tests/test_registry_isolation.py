@@ -232,6 +232,13 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
         check=True,
         capture_output=True,
         text=True,
+        cwd=Path(__file__).resolve().parents[1],
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join(
+                [str(Path(__file__).resolve().parents[1]), os.environ.get("PYTHONPATH", "")]
+            ),
+        },
     )
 
     assert isinstance(registry, UrlRegistry)
@@ -287,6 +294,13 @@ def test_default_registry_is_initialized_in_a_fresh_interpreter():
         check=True,
         capture_output=True,
         text=True,
+        cwd=Path(__file__).resolve().parents[1],
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join(
+                [str(Path(__file__).resolve().parents[1]), os.environ.get("PYTHONPATH", "")]
+            ),
+        },
     )
 
 
