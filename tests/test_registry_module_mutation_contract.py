@@ -14,34 +14,65 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
     try:
         # Mutmut can preserve a timestamp-valid .pyc after changing source. Compile
         # the checked-out source directly so import-time mutations are observable.
-        # mutmut 2.x can run pytest from either the checkout root or its
-        # overlay root. Resolve the overlay from both locations: when tests are
-        # loaded from mutants/tests, the overlay package is a sibling of tests
-        # rather than a child named mutants.
+        # mutmut 2.x may expose its active source through the imported
+        # module, the checkout, or a temporary overlay. Inspect every
+        # repository-local candidate and prefer the one whose initializer
+        # actually reflects the active mutation, rather than relying on path
+        # ordering (which can select an untouched checkout copy).
         test_root = Path(__file__).resolve().parents[1]
         search_roots = (Path.cwd(), test_root, *test_root.parents)
-        mutant_candidates = []
+        candidates = []
+        module_source = Path(module.__file__).resolve()
+        if module_source.is_file():
+            candidates.append(module_source)
         for root in search_roots:
-            mutant_candidates.extend(
+            candidates.extend(
                 (
-                    root
-                    / "mutants"
-                    / "django_api_versioning"
-                    / "registry"
-                    / "__init__.py",
+                    root / "mutants" / "django_api_versioning" / "registry" / "__init__.py",
                     root / "django_api_versioning" / "registry" / "__init__.py",
                 )
             )
-        mutant_source_path = next(
-            (candidate for candidate in mutant_candidates if candidate.is_file()),
-            None,
-        )
+        unique_candidates = tuple(dict.fromkeys(
+            candidate.resolve() for candidate in candidates if candidate.is_file()
+        ))
         checkout_source_path = (
             test_root / "django_api_versioning" / "registry" / "__init__.py"
         )
+
+        def initializer_constructs_registry(candidate):
+            candidate_tree = ast.parse(
+                candidate.read_text(encoding="utf-8"), filename=str(candidate)
+            )
+            candidate_initializer = next(
+                node
+                for node in candidate_tree.body
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and node.name == "_initialize_default_registry"
+            )
+            return any(
+                isinstance(statement, ast.Assign)
+                and any(
+                    isinstance(target, ast.Name) and target.id == "registry"
+                    for target in statement.targets
+                )
+                and isinstance(statement.value, ast.Call)
+                and isinstance(statement.value.func, ast.Name)
+                and statement.value.func.id == "UrlRegistry"
+                and not statement.value.args
+                and not statement.value.keywords
+                for statement in candidate_initializer.body
+            )
+
+        mutated_candidates = tuple(
+            candidate
+            for candidate in unique_candidates
+            if not initializer_constructs_registry(candidate)
+        )
         source_path = (
-            mutant_source_path
-            if mutant_source_path is not None
+            mutated_candidates[0]
+            if mutated_candidates
+            else module_source
+            if module_source in unique_candidates
             else checkout_source_path
         )
         source = source_path.read_text(encoding="utf-8")
