@@ -4158,6 +4158,7 @@ def test_mutation100_registry_default_initializer_recreates_live_singleton(monke
         registry_module.UrlRegistry = original_factory
 
 def test_registry_initializer_mutant_runs_full_suite_in_fresh_pytest_process():
+    import shlex
     from pathlib import Path
 
     import mutmut_config
@@ -4172,7 +4173,7 @@ def test_registry_initializer_mutant_runs_full_suite_in_fresh_pytest_process():
     mutmut_config.pre_mutation(context)
 
     expected_targets = " ".join(
-        __import__("shlex").quote(test_path)
+        shlex.quote(test_path)
         for test_path in mutmut_config.ALL_TEST_MODULES
     )
     assert context.config.test_command == (
