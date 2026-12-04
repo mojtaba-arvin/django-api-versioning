@@ -4131,3 +4131,16 @@ def test_registry_removal_mutants_select_focused_contract_tests():
         "test_mutation100_registry_remove_preserves_owner_and_inclusive_boundaries"
         in context.config.test_command
     )
+
+def test_mutation100_registry_default_initializer_recreates_live_singleton():
+    import django_api_versioning.registry as registry_module
+
+    original_registry = registry_module.registry
+    try:
+        registry_module.registry = None
+        registry_module._initialize_default_registry()
+        assert isinstance(registry_module.registry, UrlRegistry)
+        assert registry_module.registry.urlpatterns == []
+    finally:
+        registry_module.registry = original_registry
+\n
