@@ -54,3 +54,16 @@ def test_default_registry_initializer_recreates_missing_singleton():
         assert module.registry is not None
     finally:
         module.registry = original_registry
+
+
+def test_module_reload_recreates_default_registry_and_pattern_alias():
+    """Execute module-level initialization under mutation coverage."""
+    module = importlib.import_module("django_api_versioning.registry")
+    original_namespace = module.__dict__.copy()
+    try:
+        importlib.reload(module)
+        assert isinstance(module.registry, module.UrlRegistry)
+        assert module._PATTERN_STATE_ATTRIBUTES == module._pattern_state_attributes()
+    finally:
+        module.__dict__.clear()
+        module.__dict__.update(original_namespace)
