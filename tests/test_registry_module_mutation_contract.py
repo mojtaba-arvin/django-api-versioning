@@ -1,4 +1,4 @@
-""""Mutation contracts for registry module initialization metadata."""
+"""Mutation contracts for registry module initialization metadata."""
 
 import importlib
 import inspect
