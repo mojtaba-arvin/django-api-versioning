@@ -53,3 +53,16 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         # objects seen by the rest of the test process to avoid cross-test drift.
         module.__dict__.clear()
         module.__dict__.update(original_module_state)
+
+
+def test_default_registry_initializer_recreates_missing_singleton():
+    """Execute the initializer itself in this test's mutation coverage context."""
+    module = importlib.import_module("django_api_versioning.registry")
+    original_registry = module.registry
+    try:
+        module.registry = None
+        module._initialize_default_registry()
+        assert isinstance(module.registry, module.UrlRegistry)
+        assert module.registry is not None
+    finally:
+        module.registry = original_registry
