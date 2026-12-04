@@ -4143,4 +4143,4 @@ def test_mutation100_registry_default_initializer_recreates_live_singleton():
         assert registry_module.registry.urlpatterns == []
     finally:
         registry_module.registry = original_registry
-\n
+
