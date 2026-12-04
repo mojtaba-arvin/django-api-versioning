@@ -70,12 +70,12 @@ def test_default_registry_initializer_recreates_missing_singleton():
         # Mutmut can keep the test process's pre-imported module object alive
         # while applying a source mutant. A fresh interpreter proves the
         # initializer loaded from the mutated source is exercised as well.
-        script = (
-            "import django_api_versioning.registry as module\\n"
-            "module.registry = None\\n"
-            "module._initialize_default_registry()\\n"
-            "assert isinstance(module.registry, module.UrlRegistry)\\n"
-        )
+        script = """
+import django_api_versioning.registry as module
+module.registry = None
+module._initialize_default_registry()
+assert isinstance(module.registry, module.UrlRegistry)
+"""
         result = subprocess.run(
             [sys.executable, "-c", script],
             cwd=".",
