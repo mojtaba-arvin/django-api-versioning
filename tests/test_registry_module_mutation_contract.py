@@ -34,15 +34,23 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         property,
     )
 
-    module.registry = None
-    module._initialize_default_registry()
-    assert isinstance(module.registry, module.UrlRegistry)
+    original_registry = module.registry
+    try:
+        module.registry = None
+        module._initialize_default_registry()
+        assert isinstance(module.registry, module.UrlRegistry)
+    finally:
+        module.registry = original_registry
 
 
 def test_default_registry_initializer_recreates_missing_singleton():
     """A missing compatibility singleton is recreated by the loaded initializer."""
     module = importlib.import_module("django_api_versioning.registry")
-    module.registry = None
-    module._initialize_default_registry()
-    assert isinstance(module.registry, module.UrlRegistry)
-    assert module.registry is not None
+    original_registry = module.registry
+    try:
+        module.registry = None
+        module._initialize_default_registry()
+        assert isinstance(module.registry, module.UrlRegistry)
+        assert module.registry is not None
+    finally:
+        module.registry = original_registry
