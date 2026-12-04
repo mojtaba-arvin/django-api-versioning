@@ -4131,3 +4131,28 @@ def test_registry_removal_mutants_select_focused_contract_tests():
         "test_mutation100_registry_remove_preserves_owner_and_inclusive_boundaries"
         in context.config.test_command
     )
+
+
+def test_mutation100_registry_default_initializer_recreates_live_singleton(monkeypatch):
+    """Prove the initializer constructs and publishes a fresh default registry."""
+    import importlib
+
+    registry_module = importlib.import_module("django_api_versioning.registry")
+    sentinel = object()
+    constructor_calls = []
+
+    def registry_factory():
+        constructor_calls.append(True)
+        return sentinel
+
+    original_registry = registry_module.registry
+    original_factory = registry_module.UrlRegistry
+    try:
+        registry_module.registry = None
+        monkeypatch.setattr(registry_module, "UrlRegistry", registry_factory)
+        registry_module._initialize_default_registry()
+        assert constructor_calls == [True]
+        assert registry_module.registry is sentinel
+    finally:
+        registry_module.registry = original_registry
+        registry_module.UrlRegistry = original_factory
