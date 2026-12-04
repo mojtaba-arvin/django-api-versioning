@@ -25,7 +25,21 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
             "_django_api_versioning_router_trailing_slash",
             "_django_api_versioning_registry_owner",
         )
+        expected_mutating_methods = frozenset(
+            {
+                "clear",
+                "remove",
+                "register",
+                "register_urlpattern",
+                "register_endpoint_lifecycle",
+            }
+        )
         assert reloaded._PATTERN_STATE_ATTRIBUTES == expected_attributes
+        assert reloaded._pattern_state_attributes() == expected_attributes
+        assert reloaded._MUTATING_METHODS == expected_mutating_methods
+        assert reloaded._registry_owner_attribute_name() == (
+            "_django_api_versioning_registry_owner"
+        )
         assert isinstance(reloaded.registry, reloaded.UrlRegistry)
 
         # A fresh interpreter is required for import-time mutations: reload can
@@ -42,6 +56,28 @@ checkout = Path.cwd().resolve()
 source = Path(module.__file__).resolve()
 assert source.is_relative_to(checkout), (
     f"Expected checkout source under {checkout}, imported {source}"
+)
+expected_attributes = (
+    "_django_api_versioning_source_version",
+    "_django_api_versioning_route_version",
+    "_django_api_versioning_logical_endpoint",
+    "_django_api_versioning_router_owner",
+    "_django_api_versioning_router_prefix",
+    "_django_api_versioning_router_trailing_slash",
+    "_django_api_versioning_registry_owner",
+)
+expected_mutating_methods = frozenset({
+    "clear",
+    "remove",
+    "register",
+    "register_urlpattern",
+    "register_endpoint_lifecycle",
+})
+assert module._PATTERN_STATE_ATTRIBUTES == expected_attributes, (
+    "Import-time pattern metadata must retain every transaction attribute"
+)
+assert module._MUTATING_METHODS == expected_mutating_methods, (
+    "Every registry mutator must publish a committed snapshot"
 )
 assert isinstance(module.registry, module.UrlRegistry), (
     "Import-time initialization must create the default UrlRegistry singleton"
