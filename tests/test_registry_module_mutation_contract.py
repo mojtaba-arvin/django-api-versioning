@@ -12,16 +12,10 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
     module = importlib.import_module("django_api_versioning.registry")
     original_module_state = module.__dict__.copy()
     try:
-        # Reload executes the source while this test's coverage context is active.
-        # This makes import-time compatibility assignments observable to mutmut,
-        # unlike assertions against values initialized during test collection.
-        # Execute the checked-out source bytes directly in the existing module
-        # namespace. importlib.reload() may accept timestamp-valid bytecode after
-        # Mutmut rewrites a same-path source file, leaving this import-time mutant
-        # unobserved by the test process.
-        source_path = Path(module.__file__).resolve()
-        source_code = source_path.read_text(encoding="utf-8")
-        exec(compile(source_code, str(source_path), "exec"), module.__dict__)
+        # The mutmut configuration runs the full suite in a fresh pytest
+        # process for this module-level initializer line. The module import
+        # itself therefore executes the active mutant before this assertion;
+        # do not reload or recompile the source here, which would mask it.
         reloaded = module
         expected_attributes = (
             "_django_api_versioning_source_version",
