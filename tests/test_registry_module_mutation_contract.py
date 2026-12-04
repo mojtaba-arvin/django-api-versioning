@@ -2,6 +2,8 @@
 
 import importlib
 import inspect
+import subprocess
+import sys
 
 
 def test_registry_module_initialization_contract_is_executable_under_coverage():
@@ -64,5 +66,23 @@ def test_default_registry_initializer_recreates_missing_singleton():
         module._initialize_default_registry()
         assert isinstance(module.registry, module.UrlRegistry)
         assert module.registry is not None
+
+        # Mutmut can keep the test process's pre-imported module object alive
+        # while applying a source mutant. A fresh interpreter proves the
+        # initializer loaded from the mutated source is exercised as well.
+        script = (
+            "import django_api_versioning.registry as module\\n"
+            "module.registry = None\\n"
+            "module._initialize_default_registry()\\n"
+            "assert isinstance(module.registry, module.UrlRegistry)\\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=".",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr
     finally:
         module.registry = original_registry
