@@ -199,7 +199,12 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
     # Mutmut can modify the source after pytest has imported this module.
     # Reload may reuse a timestamp-valid .pyc, so compile the checked-out source
     # directly inside this coverage context to exercise import-time mutations.
-    source_path = Path(registry_module.__file__).resolve()
+    source_path = (
+        Path(__file__).resolve().parents[1]
+        / "django_api_versioning"
+        / "registry"
+        / "__init__.py"
+    )
     source = source_path.read_text(encoding="utf-8")
     original_module_state = registry_module.__dict__.copy()
     try:
