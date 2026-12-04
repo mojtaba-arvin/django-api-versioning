@@ -4132,6 +4132,7 @@ def test_registry_removal_mutants_select_focused_contract_tests():
         in context.config.test_command
     )
 
+
 def test_mutation100_registry_default_initializer_recreates_live_singleton():
     import django_api_versioning.registry as registry_module
 
@@ -4143,4 +4144,3 @@ def test_mutation100_registry_default_initializer_recreates_live_singleton():
         assert registry_module.registry.urlpatterns == []
     finally:
         registry_module.registry = original_registry
-
