@@ -2,6 +2,9 @@
 
 import importlib
 import inspect
+import subprocess
+import sys
+from pathlib import Path
 
 
 def test_registry_module_initialization_contract_is_executable_under_coverage():
@@ -18,6 +21,34 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
     )
     assert module._PATTERN_STATE_ATTRIBUTES == expected_attributes
     assert isinstance(module.registry, module.UrlRegistry)
+
+    # Import-time mutations must be exercised in a fresh interpreter. A reload
+    # can retain module/loader state and does not prove that the mutated checkout
+    # source creates the default singleton during its first import.
+    repository_root = Path(__file__).resolve().parents[1]
+    probe = """
+import importlib
+from pathlib import Path
+
+module = importlib.import_module("django_api_versioning.registry")
+checkout = Path.cwd().resolve()
+source = Path(module.__file__).resolve()
+assert source.is_relative_to(checkout), (
+    f"Expected checkout source under {checkout}, imported {source}"
+)
+assert isinstance(module.registry, module.UrlRegistry), (
+    "Import-time initialization must create the default UrlRegistry singleton"
+)
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=repository_root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr or result.stdout
+
     assert module.InvalidVersionError is module._exceptions.InvalidVersionError
     assert module.VersionRangeError is module._exceptions.VersionRangeError
     assert module.VersionTypeError is module._exceptions.VersionTypeError
