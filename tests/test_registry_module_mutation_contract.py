@@ -64,6 +64,21 @@ def test_module_reload_recreates_default_registry_and_pattern_alias():
         importlib.reload(module)
         assert isinstance(module.registry, module.UrlRegistry)
         assert module._PATTERN_STATE_ATTRIBUTES == module._pattern_state_attributes()
+        assert module.InvalidVersionError is module._exceptions.InvalidVersionError
+        assert module.VersionRangeError is module._exceptions.VersionRangeError
+        assert module.VersionTypeError is module._exceptions.VersionTypeError
+        assert module._MISSING_ATTRIBUTE is not None
+        assert module._MISSING_ATTRIBUTE is not module._registry_owner_attribute_name()
+        assert (
+            inspect.signature(module._optional_operation_action)
+            .parameters["allow_unmapped_method"]
+            .default
+            is False
+        )
+        assert isinstance(
+            inspect.getattr_static(module.UrlRegistry, "current_snapshot"),
+            property,
+        )
     finally:
         module.__dict__.clear()
         module.__dict__.update(original_namespace)
