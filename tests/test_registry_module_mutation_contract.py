@@ -1,7 +1,10 @@
-"""Mutation contracts for registry module initialization metadata."""
+""""Mutation contracts for registry module initialization metadata."""
 
 import importlib
 import inspect
+import subprocess
+import sys
+from pathlib import Path
 
 
 def test_registry_module_initialization_contract_is_executable_under_coverage():
@@ -24,6 +27,34 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         )
         assert reloaded._PATTERN_STATE_ATTRIBUTES == expected_attributes
         assert isinstance(reloaded.registry, reloaded.UrlRegistry)
+
+        # A fresh interpreter is required for import-time mutations: reload can
+        # retain loader/module state that does not faithfully exercise the
+        # mutated checkout source. Run from the repository root so the child
+        # resolves the checkout before any installed-package fallback.
+        repository_root = Path(__file__).resolve().parents[1]
+        probe = """
+import importlib
+from pathlib import Path
+
+module = importlib.import_module("django_api_versioning.registry")
+checkout = Path.cwd().resolve()
+source = Path(module.__file__).resolve()
+assert source.is_relative_to(checkout), (
+    f"Expected checkout source under {checkout}, imported {source}"
+)
+assert isinstance(module.registry, module.UrlRegistry), (
+    "Import-time initialization must create the default UrlRegistry singleton"
+)
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=repository_root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr or result.stdout
 
         # Keep every compatibility and runtime contract in this single test's
         # coverage context: mutmut selects this test for import-time mutants.
