@@ -4157,6 +4157,7 @@ def test_mutation100_registry_default_initializer_recreates_live_singleton(monke
         registry_module.registry = original_registry
         registry_module.UrlRegistry = original_factory
 
+
 def test_registry_initializer_mutant_runs_full_suite_in_fresh_pytest_process():
     import shlex
     from pathlib import Path
