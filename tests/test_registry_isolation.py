@@ -196,6 +196,19 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
     # Mutmut selects tests from coverage contexts. Call the module attribute
     # directly so the mutated function code remains under test; re-executing
     # the module source here would overwrite mutmut's in-memory mutation.
+    # Mutmut can modify the source after pytest has imported this module.
+    # Reload may reuse a timestamp-valid .pyc, so compile the checked-out source
+    # directly inside this coverage context to exercise import-time mutations.
+    source_path = Path(registry_module.__file__).resolve()
+    source = source_path.read_text(encoding="utf-8")
+    original_module_state = registry_module.__dict__.copy()
+    try:
+        exec(compile(source, str(source_path), "exec"), registry_module.__dict__)
+        assert isinstance(registry_module.registry, registry_module.UrlRegistry)
+    finally:
+        registry_module.__dict__.clear()
+        registry_module.__dict__.update(original_module_state)
+
     original_registry = registry_module.registry
     try:
         registry_module.registry = None
@@ -236,7 +249,10 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
         env={
             **os.environ,
             "PYTHONPATH": os.pathsep.join(
-                [str(Path(__file__).resolve().parents[1]), os.environ.get("PYTHONPATH", "")]
+                [
+                    str(Path(__file__).resolve().parents[1]),
+                    os.environ.get("PYTHONPATH", ""),
+                ]
             ),
         },
     )
@@ -298,7 +314,10 @@ def test_default_registry_is_initialized_in_a_fresh_interpreter():
         env={
             **os.environ,
             "PYTHONPATH": os.pathsep.join(
-                [str(Path(__file__).resolve().parents[1]), os.environ.get("PYTHONPATH", "")]
+                [
+                    str(Path(__file__).resolve().parents[1]),
+                    os.environ.get("PYTHONPATH", ""),
+                ]
             ),
         },
     )
