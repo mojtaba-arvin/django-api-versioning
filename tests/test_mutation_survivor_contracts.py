@@ -4202,3 +4202,25 @@ def test_registry_pattern_metadata_alias_mutant_runs_full_pytest_process():
     assert context.config.test_command == (
         "python -m pytest -x -q -p no:pytest_cov -o addopts= " + expected_targets
     )
+
+
+def test_negotiation_marker_is_required_for_negotiated_version():
+    from django_api_versioning.lifecycle import _negotiated_version
+
+    request = RequestFactory().get("/api/v2/orders/")
+    request.api_version = 2
+    request.requested_api_version = 3
+    request.version = None
+
+    assert _negotiated_version(request) is None
+
+
+def test_negotiated_version_falls_back_to_requested_api_version():
+    from django_api_versioning.lifecycle import _negotiated_version
+
+    request = RequestFactory().get("/api/v2/orders/")
+    request._django_api_version_negotiated = True
+    request.api_version = "invalid"
+    request.requested_api_version = "2"
+
+    assert _negotiated_version(request) == 2
