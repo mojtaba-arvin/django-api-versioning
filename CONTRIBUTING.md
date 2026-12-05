@@ -125,7 +125,7 @@ Validate a proposed message before committing:
 python scripts/check_commit_message.py --message "fix(negotiation): reject malformed version headers"
 ```
 
-The local `commit-msg` hook and required PR gate invoke this same validator. Commit prefixes are for readable history; release impact must be determined from actual diffs, not prefixes alone.
+The local `commit-msg` hook and required PR gate invoke this same validator. Rebase merges retain each commit subject; squash merges use the PR title as the final `main` commit subject. Commit prefixes are for readable history; release impact must be determined from actual diffs, not prefixes alone.
 
 Before committing:
 
@@ -144,7 +144,7 @@ pre-commit install
 pre-commit install --hook-type pre-push
 ```
 
-The `commit-msg` hook rejects non-conforming subjects before Git creates a commit. The other commit hooks format and check changed Python files; the pre-push hook runs `tox run -e lint` when Python or lint configuration changes. These local hooks are defense in depth, not the authority: the required PR gate independently validates the PR title because GitHub squash-merges use that title as the `main` commit subject. Changing a PR title reruns the check.
+The `commit-msg` hook rejects non-conforming subjects before Git creates a commit. The other commit hooks format and check changed Python files; the pre-push hook runs `tox run -e lint` when Python or lint configuration changes. These local hooks are defense in depth, not the authority: the required PR gate independently validates all commit subjects and the PR title. For rebase merges, each original commit subject is retained; for squash merges, the PR title becomes the `main` commit subject. Changing a PR title reruns the check.
 
 ## Pull requests to main
 
@@ -156,7 +156,11 @@ This is a single-maintainer repository; requiring an approval from the same main
 
 ## Merge and branch cleanup
 
-Use **squash merge only**: one PR becomes one coherent commit on `main`, while the PR retains its discussion and detailed commit history. Merge commits and rebase merges are disabled in repository settings and rejected by the `main` ruleset. Keep the PR title in Conventional Commit format because it becomes the subject of the squash commit.
+Use **rebase merge for multi-commit PRs** so each reviewed commit remains visible on `main`. Squash is permitted only when the change is intentionally represented by one commit; merge commits are not permitted because `main` requires linear history. Every commit subject must satisfy the Conventional Commit validator. The PR title becomes the final commit subject only when squash merging.
+
+The active `Protect main` ruleset permits rebase and squash, requires the `PR gate` status check with strict up-to-date policy, and requires review-thread resolution. Before merging, verify that the PR head is based on the latest `main` and that the required gate passed for that exact head. A successful check from an older head or older base is not sufficient.
+
+If `main` advances while a PR is open, do not disable strict status checks, bypass protection, or merge around a pending gate. Rebase the topic branch onto current `origin/main` only when the branch owner explicitly permits rewriting that branch. If the original PR branch must remain untouched, create a replacement branch from current `main`, replay the commits in their original order with valid subjects, and keep the original PR/branch available until the replacement passes and merges. Close the original PR as superseded only after the replacement merge is verified. Never squash an existing multi-commit history merely to make it mergeable.
 
 Branches are disposable task workspaces, not records of completed work:
 
@@ -219,7 +223,7 @@ Changelog entries describe user-visible changes. Do not add transient CI logs, t
 
 The `main` branch must have an **active** ruleset that requires a PR, prevents force-push and branch deletion, requires linear history, dismisses stale approvals, and requires review-thread resolution. This is a single-maintainer repository, so do not require approval from the PR author.
 
-The only required status context is `PR gate`. It runs on every PR to `main` without workflow-level path filters and reports success only after every applicable reusable check passes. Do not add path-filtered workflows as separate required status checks. Squash is the only permitted merge method. Enable automatic deletion of merged head branches.
+The only required status context is `PR gate`. It runs on every PR to `main` without workflow-level path filters and reports success only after every applicable reusable check passes. Do not add path-filtered workflows as separate required status checks. Rebase and squash are the permitted merge methods. Prefer rebase for multi-commit work; use squash only for intentionally single-commit changes. Require the branch to be up to date with `main`, and enable automatic deletion of merged head branches.
 
 Protect `v*` release tags with an active tag ruleset; only repository administrators may create, update, or delete them. Keep Actions default token permissions read-only; grant write permissions only to the specific job that needs them. All third-party Actions must be pinned to full commit SHAs.
 

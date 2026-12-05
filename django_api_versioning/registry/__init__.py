@@ -46,14 +46,34 @@ _MUTATING_METHODS = frozenset(
     }
 )
 _MISSING_ATTRIBUTE = object()
-_PATTERN_STATE_ATTRIBUTES = (
-    "_django_api_versioning_source_version",
-    "_django_api_versioning_route_version",
-    "_django_api_versioning_logical_endpoint",
-    "_django_api_versioning_router_owner",
-    "_django_api_versioning_router_prefix",
-    "_django_api_versioning_router_trailing_slash",
-)
+
+
+def _registry_owner_attribute_name() -> str:
+    """Return the stable private URLPattern registry ownership marker."""
+    return "_django_api_versioning_registry_owner"
+
+
+def _pattern_state_attributes() -> tuple[str, ...]:
+    """Return URLPattern attributes included in transactional snapshots.
+
+    Keep this lookup at call time so mutation tests can exercise every metadata
+    key through the same runtime path used by registry transactions.
+    """
+    return (
+        "_django_api_versioning_source_version",
+        "_django_api_versioning_route_version",
+        "_django_api_versioning_logical_endpoint",
+        "_django_api_versioning_router_owner",
+        "_django_api_versioning_router_prefix",
+        "_django_api_versioning_router_trailing_slash",
+        _registry_owner_attribute_name(),
+    )
+
+
+# Compatibility alias retained for existing internal integrations and tests.
+# Runtime snapshot capture uses the helper above so mutation coverage observes
+# each metadata key in the transaction's execution context.
+_PATTERN_STATE_ATTRIBUTES = _pattern_state_attributes()
 
 
 ViewType = Callable[..., HttpResponse] | type[View]
@@ -90,6 +110,11 @@ def _synchronized(method):
 
 class UrlRegistry:
     """Registry for managing API versioning URLs."""
+
+    @staticmethod
+    def _owner_attribute_name() -> str:
+        """Return the stable private URLPattern registry ownership marker."""
+        return _registry_owner_attribute_name()
 
     _SOURCE_VERSION_ATTR = "_django_api_versioning_source_version"
     _ROUTE_VERSION_ATTR = "_django_api_versioning_route_version"
@@ -135,7 +160,7 @@ class UrlRegistry:
                     pattern,
                     {
                         attribute: getattr(pattern, attribute, _MISSING_ATTRIBUTE)
-                        for attribute in _PATTERN_STATE_ATTRIBUTES
+                        for attribute in _pattern_state_attributes()
                     },
                 )
                 for pattern in {
@@ -157,6 +182,7 @@ class UrlRegistry:
             lifecycle,
             pattern_attributes,
         ) = state
+        current_patterns = [*self.urlpatterns, *self._removed_patterns.values()]
         self.urlpatterns[:] = cast(list[URLPattern], active)
         self._removal_boundaries.clear()
         self._removal_boundaries.update(cast(dict[str, set[int]], boundaries))
@@ -172,6 +198,14 @@ class UrlRegistry:
         saved_patterns = cast(
             list[tuple[URLPattern, dict[str, object]]], pattern_attributes
         )
+        saved_ids = {id(pattern) for pattern, _ in saved_patterns}
+        # Only patterns introduced during this transaction can have acquired
+        # this registry's owner marker without appearing in the saved state.
+        for pattern in current_patterns:
+            if id(pattern) in saved_ids:
+                continue
+            if getattr(pattern, _registry_owner_attribute_name(), None) is self:
+                delattr(pattern, _registry_owner_attribute_name())
         for pattern, attributes in saved_patterns:
             for attribute, value in attributes.items():
                 if value is _MISSING_ATTRIBUTE:
@@ -424,6 +458,51 @@ class UrlRegistry:
 
         return get_resolved_route_version_for_match(self, resolver_match)
 
+    def for_resolver_match(self, resolver_match: object) -> "UrlRegistry | None":
+        """Return the registry that owns the exact URLPattern Django matched.
+
+        Real ResolverMatch objects expose the resolver trace in ``tried``.
+        The final URLPattern in each trace chain carries its owning registry.
+        Synthetic matches without a trace retain the legacy receiver as the
+        compatibility fallback; an unmatched real trace never guesses.
+        """
+        tried = getattr(resolver_match, "tried", None)
+        if not isinstance(tried, (list, tuple)):
+            return self
+
+        route = getattr(resolver_match, "route", None)
+        callback = getattr(resolver_match, "func", None)
+        if not isinstance(route, str) or callback is None:
+            return None
+
+        from .resolution import resolved_route_match_length
+
+        url_name = getattr(resolver_match, "url_name", None)
+        owners = {}
+        for chain in tried:
+            if not chain or not isinstance(chain[-1], URLPattern):
+                continue
+            pattern = chain[-1]
+            if (
+                pattern.callback is not callback
+                or (url_name is not None and pattern.name != url_name)
+                or not resolved_route_match_length(route, str(pattern.pattern))
+            ):
+                continue
+            owner = getattr(pattern, _registry_owner_attribute_name(), None)
+            if owner is not None:
+                owners[id(owner)] = owner
+
+        if len(owners) != 1:
+            return None
+        return next(iter(owners.values()))
+
+    def reverse(self, view_name: str, version: int | None = None, **kwargs):
+        """Reverse a URL registered in this registry instance."""
+        from ..reverse import _api_reverse
+
+        return _api_reverse(self, view_name, version=version, **kwargs)
+
     @_synchronized
     def get_resolved_route_version(self, route: str) -> int | None:
         from .resolution import get_resolved_route_version
@@ -595,4 +674,14 @@ class UrlRegistry:
         self.urlpatterns.sort(key=sort_key)
 
 
-registry = UrlRegistry()
+registry: UrlRegistry
+
+
+def _initialize_default_registry() -> None:
+    """Initialize the compatibility registry through a testable code path."""
+
+    global registry
+    registry = UrlRegistry()
+
+
+_initialize_default_registry()

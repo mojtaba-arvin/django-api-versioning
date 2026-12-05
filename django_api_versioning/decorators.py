@@ -8,12 +8,23 @@ from .exceptions import (
     VersionRangeError,
     VersionTypeError,
 )
-from .registry import registry
+from .registry import UrlRegistry
+from .registry import registry as default_registry
 from .settings import api_settings as settings
 from .version_expansion import expand_version_declarations
 
+registry = default_registry
+
 logger = logging.getLogger(__name__)
 ViewT = TypeVar("ViewT", bound=Callable)
+
+
+def _select_registry(value: UrlRegistry | None) -> UrlRegistry:
+    if value is None:
+        return default_registry
+    if not isinstance(value, UrlRegistry):
+        raise TypeError("registry must be a UrlRegistry instance or None.")
+    return value
 
 
 def _registry_transaction(function):
@@ -21,7 +32,10 @@ def _registry_transaction(function):
 
     @wraps(function)
     def wrapper(*args, **kwargs):
-        with registry.transaction():
+        selected_registry = _select_registry(
+            kwargs.get("registry_instance", kwargs.get("registry"))
+        )
+        with selected_registry.transaction():
             return function(*args, **kwargs)
 
     return wrapper
@@ -71,13 +85,14 @@ def _register_endpoint_route(
     view_name: str | None,
     version: int | None,
     source_version: int | None,
+    registry_instance: UrlRegistry = default_registry,
 ) -> None:
     """Register one concrete route for an endpoint declaration."""
     base_path = (
         settings.API_BASE_PATH.format(version=version) if version is not None else ""
     )
     route = f"{base_path}{app_name_part}{postfix}"
-    registry.register(
+    registry_instance.register(
         route,
         view,
         view_name,
@@ -96,6 +111,7 @@ def _register_endpoint_routes(
     versions: list[int] | None,
     min_version: int,
     max_version: int,
+    registry_instance: UrlRegistry = default_registry,
 ) -> None:
     """Register all concrete versions selected by one endpoint declaration."""
     declarations, below_minimum = expand_version_declarations(
@@ -126,6 +142,7 @@ def _register_endpoint_routes(
             view_name,
             route_version,
             source_version=source_version,
+            registry_instance=registry_instance,
         )
 
 
@@ -137,6 +154,7 @@ def _register_endpoint_view(
     versions: list[int] | None,
     app_name: str | None,
     view_name: str | None,
+    registry_instance: UrlRegistry = default_registry,
 ) -> None:
     """Register an endpoint view atomically and attach schema identity."""
     min_version: int = settings.API_MIN_VERSION
@@ -152,7 +170,7 @@ def _register_endpoint_view(
 
     app_name_part = _app_name_prefix(app_name)
     logical_endpoint = f"{app_name_part}{postfix}"
-    attribute_name = registry._LOGICAL_ENDPOINT_ATTR
+    attribute_name = registry_instance._LOGICAL_ENDPOINT_ATTR
     view_class = getattr(view, "cls", None)
     attribute_targets = [view]
     if isinstance(view_class, type) and view_class is not view:
@@ -167,8 +185,8 @@ def _register_endpoint_view(
         )
         for target in attribute_targets
     ]
-    previous_urlpatterns = list(registry.urlpatterns)
-    previous_removed_patterns = dict(registry._removed_patterns)
+    previous_urlpatterns = list(registry_instance.urlpatterns)
+    previous_removed_patterns = dict(registry_instance._removed_patterns)
 
     try:
         for target in attribute_targets:
@@ -182,11 +200,26 @@ def _register_endpoint_view(
             versions,
             min_version,
             max_version,
+            registry_instance,
         )
     except Exception:
-        registry.urlpatterns[:] = previous_urlpatterns
-        registry._removed_patterns.clear()
-        registry._removed_patterns.update(previous_removed_patterns)
+        previous_pattern_ids = {id(pattern) for pattern in previous_urlpatterns}
+        previous_removed_ids = {
+            id(pattern) for pattern in previous_removed_patterns.values()
+        }
+        for pattern in [
+            *registry_instance.urlpatterns,
+            *registry_instance._removed_patterns.values(),
+        ]:
+            if (
+                id(pattern) not in previous_pattern_ids | previous_removed_ids
+                and getattr(pattern, registry_instance._owner_attribute_name(), None)
+                is registry_instance
+            ):
+                delattr(pattern, registry_instance._owner_attribute_name())
+        registry_instance.urlpatterns[:] = previous_urlpatterns
+        registry_instance._removed_patterns.clear()
+        registry_instance._removed_patterns.update(previous_removed_patterns)
         for target, previous_value, had_own_attribute in previous_attributes:
             if had_own_attribute:
                 setattr(target, attribute_name, previous_value)
@@ -206,6 +239,8 @@ def endpoint(
     versions: list[int] | None = None,
     app_name: str | None = None,
     view_name: str | None = None,
+    *,
+    registry: UrlRegistry | None = None,
 ) -> Callable[[ViewT], ViewT]:
     """
     Register an API view.
@@ -254,6 +289,7 @@ def endpoint(
             versions,
             app_name,
             view_name,
+            registry_instance=_select_registry(registry),
         )
         return view
 
@@ -269,6 +305,7 @@ def set_endpoint_lifecycle(
     methods: list[str] | None = None,
     deprecated_at: str | None = None,
     sunset: str | None = None,
+    registry: UrlRegistry | None = None,
 ) -> None:
     """Declare lifecycle dates for one concrete decorator endpoint version.
 
@@ -282,9 +319,10 @@ def set_endpoint_lifecycle(
         raise VersioningError("postfix must be relative and must not start with '/'.")
     app_name_part = _app_name_prefix(app_name)
     logical_endpoint = f"{app_name_part}{postfix}"
+    registry_instance = _select_registry(registry)
 
     if methods is None:
-        registry.register_endpoint_lifecycle(
+        registry_instance.register_endpoint_lifecycle(
             logical_endpoint,
             version,
             deprecated_at=deprecated_at,
@@ -305,7 +343,7 @@ def set_endpoint_lifecycle(
 
     # The enclosing registry transaction makes the whole declaration atomic.
     for method in normalized_methods:
-        registry.register_endpoint_lifecycle(
+        registry_instance.register_endpoint_lifecycle(
             logical_endpoint,
             version,
             method=method,
@@ -331,6 +369,7 @@ def remove_endpoint(
     *,
     from_version: int,
     app_name: str | None = None,
+    registry: UrlRegistry | None = None,
 ) -> None:
     """Remove a logical endpoint from a version onward.
 
@@ -342,6 +381,7 @@ def remove_endpoint(
         raise VersioningError("postfix must be relative and must not start with '/'.")
     app_name_part = _app_name_prefix(app_name)
     logical_endpoint = f"{app_name_part}{postfix}"
+    registry_instance = registry or default_registry
 
     # The decorator removal API owns only decorator-registered routes. The
     # registry is shared with VersionedRouter, so reject matching router-owned
@@ -354,14 +394,14 @@ def remove_endpoint(
 
     router_owned = any(
         _matches_router_endpoint(
-            getattr(pattern, registry._LOGICAL_ENDPOINT_ATTR, None)
+            getattr(pattern, registry_instance._LOGICAL_ENDPOINT_ATTR, None)
         )
-        and getattr(pattern, registry._ROUTER_OWNER_ATTR, None) is not None
-        for pattern in registry.urlpatterns
+        and getattr(pattern, registry_instance._ROUTER_OWNER_ATTR, None) is not None
+        for pattern in registry_instance.urlpatterns
     ) or any(
         _matches_router_endpoint(key[0])
-        and getattr(pattern, registry._ROUTER_OWNER_ATTR, None) is not None
-        for key, pattern in registry._removed_patterns.items()
+        and getattr(pattern, registry_instance._ROUTER_OWNER_ATTR, None) is not None
+        for key, pattern in registry_instance._removed_patterns.items()
     )
     if router_owned:
         raise VersioningError(
@@ -369,4 +409,4 @@ def remove_endpoint(
             "use router.remove() instead."
         )
 
-    registry.remove(logical_endpoint, from_version)
+    registry_instance.remove(logical_endpoint, from_version)

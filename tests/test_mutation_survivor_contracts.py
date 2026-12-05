@@ -3795,19 +3795,33 @@ def test_mutation100_router_rejects_boolean_route_version_from_resolver_trace(
 ):
     import django_api_versioning.routers as router_module
 
-    versioning = VersionedRouterVersioning()
-    versioning.default_version = None
-    versioning.allowed_versions = ["True"]
+    target = UrlRegistry()
+    pattern = path("api/v2/orders/", _view, name="order-list")
+    target.register_urlpattern(
+        pattern,
+        source_version=2,
+        route_version=2,
+        logical_endpoint="orders:order-list",
+    )
     monkeypatch.setattr(
-        router_module.registry,
+        target,
         "get_resolved_route_version_for_match",
         lambda match: (True, True),
     )
+    monkeypatch.setattr(
+        router_module.api_settings, "API_BASE_PATH", "elsewhere/v{version}/"
+    )
+
+    versioning = VersionedRouterVersioning()
+    versioning.default_version = None
+    versioning.allowed_versions = ["True"]
     request = SimpleNamespace(
         resolver_match=SimpleNamespace(
             route="api/v2/orders/",
+            func=pattern.callback,
+            url_name=pattern.name,
             namespace="v2",
-            tried=(),
+            tried=[[pattern]],
         )
     )
 
@@ -4116,4 +4130,75 @@ def test_registry_removal_mutants_select_focused_contract_tests():
         "tests/test_mutation_survivor_contracts.py::"
         "test_mutation100_registry_remove_preserves_owner_and_inclusive_boundaries"
         in context.config.test_command
+    )
+
+
+def test_mutation100_registry_default_initializer_recreates_live_singleton(monkeypatch):
+    """Prove the initializer constructs and publishes a fresh default registry."""
+    import importlib
+
+    registry_module = importlib.import_module("django_api_versioning.registry")
+    sentinel = object()
+    constructor_calls = []
+
+    def registry_factory():
+        constructor_calls.append(True)
+        return sentinel
+
+    original_registry = registry_module.registry
+    original_factory = registry_module.UrlRegistry
+    try:
+        registry_module.registry = None
+        monkeypatch.setattr(registry_module, "UrlRegistry", registry_factory)
+        registry_module._initialize_default_registry()
+        assert constructor_calls == [True]
+        assert registry_module.registry is sentinel
+    finally:
+        registry_module.registry = original_registry
+        registry_module.UrlRegistry = original_factory
+
+
+def test_registry_initializer_mutant_runs_full_suite_in_fresh_pytest_process():
+    import shlex
+    from pathlib import Path
+
+    import mutmut_config
+
+    source_path = Path("django_api_versioning/registry/__init__.py").resolve()
+    context = SimpleNamespace(
+        filename=str(source_path),
+        current_line_index=683,
+        config=SimpleNamespace(coverage_data={}),
+    )
+
+    mutmut_config.pre_mutation(context)
+
+    expected_targets = " ".join(
+        shlex.quote(test_path) for test_path in mutmut_config.ALL_TEST_MODULES
+    )
+    assert context.config.test_command == (
+        "python -m pytest -x -q -p no:pytest_cov -o addopts= " + expected_targets
+    )
+
+
+def test_registry_pattern_metadata_alias_mutant_runs_full_pytest_process():
+    import shlex
+    from pathlib import Path
+
+    import mutmut_config
+
+    source_path = Path("django_api_versioning/registry/__init__.py").resolve()
+    context = SimpleNamespace(
+        filename=str(source_path),
+        current_line_index=75,
+        config=SimpleNamespace(coverage_data={}),
+    )
+
+    mutmut_config.pre_mutation(context)
+
+    expected_targets = " ".join(
+        shlex.quote(test_path) for test_path in mutmut_config.ALL_TEST_MODULES
+    )
+    assert context.config.test_command == (
+        "python -m pytest -x -q -p no:pytest_cov -o addopts= " + expected_targets
     )

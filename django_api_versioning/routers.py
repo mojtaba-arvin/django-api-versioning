@@ -17,12 +17,16 @@ from .exceptions import (
     VersionRangeError,
     VersionTypeError,
 )
-from .registry import registry
+from .registry import UrlRegistry
+from .registry import registry as default_registry
 from .registry.resolution import OPERATION_ACTION_RESOLVER_ATTR
 from .registry.router import resolve_drf_operation_action
 from .reverse import format_negotiated_url
 from .settings import api_settings
 from .version_expansion import expand_version_declarations
+
+# Backwards-compatible module attribute used by existing integrations and tests.
+registry = default_registry
 
 try:
     from rest_framework.exceptions import NotFound
@@ -47,13 +51,15 @@ def _registry_transaction(function):
 
     @wraps(function)
     def wrapper(*args, **kwargs):
-        with registry.transaction():
+        instance = args[0] if args else None
+        selected_registry = getattr(instance, "registry", default_registry)
+        with selected_registry.transaction():
             return function(*args, **kwargs)
 
     return wrapper
 
 
-_ROUTE_VERSION_ATTR = registry._ROUTE_VERSION_ATTR
+_ROUTE_VERSION_ATTR = default_registry._ROUTE_VERSION_ATTR
 
 
 class VersionedRouter:
@@ -70,6 +76,8 @@ class VersionedRouter:
         trailing_slash: bool = True,
         use_regex_path: bool = True,
         app_name: str = "django_api_versioning",
+        *,
+        registry: UrlRegistry | None = None,
     ) -> None:
         if not isinstance(app_name, str) or not app_name.strip():
             raise VersioningError("app_name must be a non-empty string.")
@@ -77,7 +85,10 @@ class VersionedRouter:
             raise TypeError("trailing_slash must be a bool.")
         if not isinstance(use_regex_path, bool):
             raise TypeError("use_regex_path must be a bool.")
+        if registry is not None and not isinstance(registry, UrlRegistry):
+            raise TypeError("registry must be a UrlRegistry instance or None.")
 
+        self.registry = registry or default_registry
         self.trailing_slash = trailing_slash
         self.use_regex_path = use_regex_path
         self.app_name = app_name
@@ -203,31 +214,33 @@ class VersionedRouter:
         logical_endpoint = f"{prefix}:{route_name}"
 
         def _matches_generated_prefix(pattern: URLPattern) -> bool:
-            route_version = getattr(pattern, registry._ROUTE_VERSION_ATTR, None)
+            route_version = getattr(pattern, self.registry._ROUTE_VERSION_ATTR, None)
             expected_prefix = (
                 f"{api_settings.API_BASE_PATH.format(version=route_version)}{prefix}"
                 if route_version is not None
                 else prefix
             )
-            registered_prefix = getattr(pattern, registry._ROUTER_PREFIX_ATTR, None)
+            registered_prefix = getattr(
+                pattern, self.registry._ROUTER_PREFIX_ATTR, None
+            )
             return registered_prefix == expected_prefix
 
         affected_foreign_routes = [
             pattern
-            for pattern in registry.urlpatterns
-            if getattr(pattern, registry._LOGICAL_ENDPOINT_ATTR, None)
+            for pattern in self.registry.urlpatterns
+            if getattr(pattern, self.registry._LOGICAL_ENDPOINT_ATTR, None)
             == logical_endpoint
-            and getattr(pattern, registry._ROUTE_VERSION_ATTR, None) is not None
-            and getattr(pattern, registry._ROUTE_VERSION_ATTR) >= from_version
-            and getattr(pattern, registry._SOURCE_VERSION_ATTR, None) is not None
-            and getattr(pattern, registry._SOURCE_VERSION_ATTR) <= from_version
+            and getattr(pattern, self.registry._ROUTE_VERSION_ATTR, None) is not None
+            and getattr(pattern, self.registry._ROUTE_VERSION_ATTR) >= from_version
+            and getattr(pattern, self.registry._SOURCE_VERSION_ATTR, None) is not None
+            and getattr(pattern, self.registry._SOURCE_VERSION_ATTR) <= from_version
             # A router removal only affects its own generated route identity.
             # Other routers may intentionally expose the same logical endpoint
             # with a different trailing-slash policy.
             and _matches_generated_prefix(pattern)
-            and getattr(pattern, registry._ROUTER_TRAILING_SLASH_ATTR, None)
+            and getattr(pattern, self.registry._ROUTER_TRAILING_SLASH_ATTR, None)
             == bool(self.trailing_slash)
-            and getattr(pattern, registry._ROUTER_OWNER_ATTR, None)
+            and getattr(pattern, self.registry._ROUTER_OWNER_ATTR, None)
             is not self._registry_owner
         ]
         if affected_foreign_routes:
@@ -238,13 +251,13 @@ class VersionedRouter:
 
         owned_routes = [
             pattern
-            for pattern in registry.urlpatterns
-            if getattr(pattern, registry._LOGICAL_ENDPOINT_ATTR, None)
+            for pattern in self.registry.urlpatterns
+            if getattr(pattern, self.registry._LOGICAL_ENDPOINT_ATTR, None)
             == logical_endpoint
-            and getattr(pattern, registry._ROUTER_OWNER_ATTR, None)
+            and getattr(pattern, self.registry._ROUTER_OWNER_ATTR, None)
             is self._registry_owner
         ]
-        has_owned_tombstone = registry._has_removed_route(
+        has_owned_tombstone = self.registry._has_removed_route(
             logical_endpoint,
             owner=self._registry_owner,
         )
@@ -253,7 +266,7 @@ class VersionedRouter:
                 f"Router does not own an active route for {logical_endpoint!r}."
             )
 
-        registry.remove(logical_endpoint, from_version, owner=self._registry_owner)
+        self.registry.remove(logical_endpoint, from_version, owner=self._registry_owner)
 
     @_registry_transaction
     def set_lifecycle(
@@ -295,11 +308,11 @@ class VersionedRouter:
         logical_endpoint = f"{prefix}:{route_name}"
         matches = [
             pattern
-            for pattern in registry.urlpatterns
+            for pattern in self.registry.urlpatterns
             if str(pattern.pattern) in self._route_keys
-            and getattr(pattern, registry._ROUTER_OWNER_ATTR, None)
+            and getattr(pattern, self.registry._ROUTER_OWNER_ATTR, None)
             is self._registry_owner
-            and getattr(pattern, registry._LOGICAL_ENDPOINT_ATTR, None)
+            and getattr(pattern, self.registry._LOGICAL_ENDPOINT_ATTR, None)
             == logical_endpoint
             and getattr(pattern, _ROUTE_VERSION_ATTR, None) == version
         ]
@@ -327,7 +340,7 @@ class VersionedRouter:
                 )
 
         if methods is None:
-            registry.register_endpoint_lifecycle(
+            self.registry.register_endpoint_lifecycle(
                 logical_endpoint,
                 version,
                 action=normalized_action,
@@ -390,8 +403,8 @@ class VersionedRouter:
             registrations.append((method, mapped_action))
         return registrations
 
-    @staticmethod
     def _register_lifecycle_methods(
+        self,
         logical_endpoint: str,
         version: int,
         registrations: list[tuple[str, str]],
@@ -401,7 +414,7 @@ class VersionedRouter:
     ) -> None:
         # The enclosing registry transaction makes the whole declaration atomic.
         for method, mapped_action in registrations:
-            registry.register_endpoint_lifecycle(
+            self.registry.register_endpoint_lifecycle(
                 logical_endpoint,
                 version,
                 method=method,
@@ -474,14 +487,14 @@ class VersionedRouter:
                 OPERATION_ACTION_RESOLVER_ATTR,
                 resolve_drf_operation_action,
             )
-            setattr(pattern, registry._ROUTER_OWNER_ATTR, self._registry_owner)
-            setattr(pattern, registry._ROUTER_PREFIX_ATTR, route_prefix)
+            setattr(pattern, self.registry._ROUTER_OWNER_ATTR, self._registry_owner)
+            setattr(pattern, self.registry._ROUTER_PREFIX_ATTR, route_prefix)
             setattr(
                 pattern,
-                registry._ROUTER_TRAILING_SLASH_ATTR,
+                self.registry._ROUTER_TRAILING_SLASH_ATTR,
                 bool(self.trailing_slash),
             )
-            registry.register_urlpattern(
+            self.registry.register_urlpattern(
                 pattern,
                 source_version=source_version,
                 route_version=route_version,
@@ -496,10 +509,10 @@ class VersionedRouter:
         versioned: dict[int, list[URLPattern]] = defaultdict(list)
         unversioned: list[URLPattern] = []
 
-        for pattern in registry.urlpatterns:
+        for pattern in self.registry.urlpatterns:
             if (
                 str(pattern.pattern) not in self._route_keys
-                or getattr(pattern, registry._ROUTER_OWNER_ATTR, None)
+                or getattr(pattern, self.registry._ROUTER_OWNER_ATTR, None)
                 is not self._registry_owner
             ):
                 continue
@@ -538,7 +551,7 @@ class VersionedRouter:
         The URL path itself includes API_BASE_PATH. The namespace is used by
         DRF's version-aware reverse implementation, including nested includes.
         """
-        with registry.transaction():
+        with self.registry.transaction():
             versioned, unversioned = self._collect_registered_patterns()
             return self._build_namespaced_urlpatterns(versioned, unversioned)
 
@@ -561,11 +574,13 @@ class VersionedDefaultRouter(VersionedRouter):
         include_root_view: bool = True,
         include_format_suffixes: bool = True,
         root_view_name: str = "api-root",
+        registry: UrlRegistry | None = None,
     ) -> None:
         super().__init__(
             trailing_slash=trailing_slash,
             use_regex_path=use_regex_path,
             app_name=app_name,
+            registry=registry,
         )
         if not isinstance(include_root_view, bool):
             raise TypeError("include_root_view must be a bool.")
@@ -593,7 +608,7 @@ class VersionedDefaultRouter(VersionedRouter):
     @property
     def urls(self) -> list[URLPattern | URLResolver]:
         """Return versioned URL patterns with optional roots and suffixes."""
-        with registry.transaction():
+        with self.registry.transaction():
             return self._build_default_urls()
 
     def _build_default_urls(self) -> list[URLPattern | URLResolver]:
@@ -692,8 +707,13 @@ class VersionedRouterVersioning(NamespaceVersioning):
                 # by the resolver. Prefer a registered route whose callback,
                 # name, route and trace identify this request. In particular,
                 # do not infer a version from a matching suffix on another view.
-                matched, route_version = registry.get_resolved_route_version_for_match(
-                    resolver_match
+                matched_registry = default_registry.for_resolver_match(resolver_match)
+                matched, route_version = (
+                    matched_registry.get_resolved_route_version_for_match(
+                        resolver_match
+                    )
+                    if matched_registry is not None
+                    else (False, None)
                 )
                 if matched:
                     version = (
@@ -711,7 +731,7 @@ class VersionedRouterVersioning(NamespaceVersioning):
             else:
                 # Keep compatibility for lightweight resolver-like objects used
                 # by integrations that do not expose Django's resolver trace.
-                route_version = registry.get_resolved_route_version(route)
+                route_version = default_registry.get_resolved_route_version(route)
                 if namespace_matches_route:
                     version = namespace_version
                 elif isinstance(route_version, int) and not isinstance(
