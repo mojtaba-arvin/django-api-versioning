@@ -2,6 +2,9 @@
 
 import importlib
 import inspect
+import subprocess
+import sys
+from pathlib import Path
 
 
 def test_registry_module_initialization_contract_is_executable_under_coverage():
@@ -9,10 +12,11 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
     module = importlib.import_module("django_api_versioning.registry")
     original_module_state = module.__dict__.copy()
     try:
-        # Reload executes the source while this test's coverage context is active.
-        # This makes import-time compatibility assignments observable to mutmut,
-        # unlike assertions against values initialized during test collection.
-        reloaded = importlib.reload(module)
+        # The mutmut configuration runs the full suite in a fresh pytest
+        # process for this module-level initializer line. The module import
+        # itself therefore executes the active mutant before this assertion;
+        # do not reload or recompile the source here, which would mask it.
+        reloaded = module
         expected_attributes = (
             "_django_api_versioning_source_version",
             "_django_api_versioning_route_version",
@@ -22,8 +26,72 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
             "_django_api_versioning_router_trailing_slash",
             "_django_api_versioning_registry_owner",
         )
+        expected_mutating_methods = frozenset(
+            {
+                "clear",
+                "remove",
+                "register",
+                "register_urlpattern",
+                "register_endpoint_lifecycle",
+            }
+        )
         assert reloaded._PATTERN_STATE_ATTRIBUTES == expected_attributes
+        assert reloaded._pattern_state_attributes() == expected_attributes
+        assert reloaded._MUTATING_METHODS == expected_mutating_methods
+        assert reloaded._registry_owner_attribute_name() == (
+            "_django_api_versioning_registry_owner"
+        )
         assert isinstance(reloaded.registry, reloaded.UrlRegistry)
+
+        # A fresh interpreter is required for import-time mutations: reload can
+        # retain loader/module state that does not faithfully exercise the
+        # mutated checkout source. Run from the repository root so the child
+        # resolves the checkout before any installed-package fallback.
+        repository_root = Path(__file__).resolve().parents[1]
+        probe = """
+import importlib
+from pathlib import Path
+
+module = importlib.import_module("django_api_versioning.registry")
+checkout = Path.cwd().resolve()
+source = Path(module.__file__).resolve()
+assert source.is_relative_to(checkout), (
+    f"Expected checkout source under {checkout}, imported {source}"
+)
+expected_attributes = (
+    "_django_api_versioning_source_version",
+    "_django_api_versioning_route_version",
+    "_django_api_versioning_logical_endpoint",
+    "_django_api_versioning_router_owner",
+    "_django_api_versioning_router_prefix",
+    "_django_api_versioning_router_trailing_slash",
+    "_django_api_versioning_registry_owner",
+)
+expected_mutating_methods = frozenset({
+    "clear",
+    "remove",
+    "register",
+    "register_urlpattern",
+    "register_endpoint_lifecycle",
+})
+assert module._PATTERN_STATE_ATTRIBUTES == expected_attributes, (
+    "Import-time pattern metadata must retain every transaction attribute"
+)
+assert module._MUTATING_METHODS == expected_mutating_methods, (
+    "Every registry mutator must publish a committed snapshot"
+)
+assert isinstance(module.registry, module.UrlRegistry), (
+    "Import-time initialization must create the default UrlRegistry singleton"
+)
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=repository_root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr or result.stdout
 
         # Keep every compatibility and runtime contract in this single test's
         # coverage context: mutmut selects this test for import-time mutants.

@@ -164,6 +164,22 @@ def pre_mutation(context):
     # Mutmut's Context.current_line_index is zero-based; Coverage.py uses 1-based lines.
     line_contexts = contexts_by_line.get(context.current_line_index + 1, [])
 
+    # Module-level registry initialization runs while pytest imports the
+    # package, before individual test bodies execute. A line-context-only
+    # selection can therefore miss the process-start side effect even when a
+    # selected test later calls the initializer. For this one import-time
+    # statement, run the complete suite in a fresh pytest process so the
+    # mutated initializer is observed during normal package import.
+    if source_name == "registry/__init__.py" and context.current_line_index + 1 in {
+        76,
+        684,
+    }:
+        context.config.test_command = (
+            "python -m pytest -x -q -p no:pytest_cov -o addopts= "
+            + " ".join(shlex.quote(test_path) for test_path in ALL_TEST_MODULES)
+        )
+        return
+
     line_node_ids = {
         context_name.split("|", 1)[0] for context_name in line_contexts if context_name
     }
