@@ -844,7 +844,12 @@ def test_package_owned_unversioned_route_blocks_parent_and_request_fallbacks():
     def users(request):
         return HttpResponse("ok")
 
-    urlconf = (path("api/v2/", include((tuple(custom.urlpatterns), "custom"), namespace="custom")),)
+    urlconf = (
+        path(
+            "api/v2/",
+            include((tuple(custom.urlpatterns), "custom"), namespace="custom"),
+        ),
+    )
     request = RequestFactory().get("/api/v2/users/")
     request.resolver_match = resolve("/api/v2/users/", urlconf=urlconf)
     request.version = "5"
