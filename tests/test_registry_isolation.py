@@ -285,7 +285,10 @@ def test_urlconf_reimport_and_autoreload_rebuild_one_custom_registry_pattern(
     try:
         module = importlib.import_module(module_name)
         assert len(module.urlpatterns) == 1
-        assert module.urlpatterns[0]._django_api_versioning_registry_owner is module.registry
+        assert (
+            module.urlpatterns[0]._django_api_versioning_registry_owner
+            is module.registry
+        )
 
         # A normal repeated import is served from sys.modules, not registered again.
         assert importlib.import_module(module_name) is module
