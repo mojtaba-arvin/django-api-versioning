@@ -217,15 +217,26 @@ def _coerce_version(value: Any) -> int | None:
     return None
 
 
+def _negotiated_version(request: HttpRequest) -> int | None:
+    """Return a version selected by VersionNegotiationMiddleware, if marked."""
+    if not getattr(request, "_django_api_version_negotiated", False):
+        return None
+    for attribute in ("api_version", "requested_api_version"):
+        version = _coerce_version(getattr(request, attribute, None))
+        if version is not None:
+            return version
+    return None
+
+
 def _extract_version(request: HttpRequest) -> int | None:
-    """Prefer the actual matched route over request/path heuristics."""
+    """Apply negotiated, exact-route, and compatibility version precedence."""
     match = getattr(request, "resolver_match", None)
     if match:
-        # Resolver kwargs are application-defined. A parameter named
-        # "version" on an unrelated route must not activate API lifecycle
-        # policy; identify the API version from the actual matched route.
         route = getattr(match, "route", None)
         if isinstance(route, str):
+            # A package-owned match is authoritative even when explicitly
+            # unversioned. Never let a parent prefix or request.version
+            # override that registry's exact route metadata.
             matched_registry = registry.for_resolver_match(match)
             matched, route_version = (
                 matched_registry.get_resolved_route_version_for_match(match)
@@ -234,18 +245,28 @@ def _extract_version(request: HttpRequest) -> int | None:
             )
             if matched:
                 return _coerce_version(route_version)
+
+            # External routes have no package-owned route metadata. Explicit
+            # middleware negotiation wins, then the route string, then the
+            # legacy generic request.version compatibility fallback.
+            version = _negotiated_version(request)
+            if version is not None:
+                return version
             version = _extract_version_from_value(route)
             if version is not None:
                 return version
 
-    # Retain support for explicitly supplied request.version when no matched
-    # route metadata identifies a version.
+    # Unresolved requests also honor explicit middleware provenance before
+    # retaining the generic DRF/application request.version fallback.
+    version = _negotiated_version(request)
+    if version is not None:
+        return version
     version = _coerce_version(getattr(request, "version", None))
     if version is not None:
         return version
 
-    # Unresolved requests use a conservative path fallback. Multiple distinct
-    # version segments are ambiguous and must not select the wrong policy.
+    # The final path fallback is conservative: multiple distinct version
+    # segments are ambiguous and must not select a lifecycle policy.
     return _extract_version_from_path(request)
 
 

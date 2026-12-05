@@ -807,3 +807,230 @@ def test_http_date_uses_locale_independent_gmt_format():
     value = datetime(2031, 1, 1, 3, 0, tzinfo=timezone(timedelta(hours=3)))
 
     assert _to_http_date(value) == "Wed, 01 Jan 2031 00:00:00 GMT"
+
+
+def test_package_owned_route_version_overrides_negotiation_and_request_version():
+    from django.urls import resolve
+
+    from django_api_versioning import UrlRegistry, endpoint
+    from django_api_versioning.lifecycle import _extract_version
+
+    custom = UrlRegistry()
+
+    @endpoint("users/", versions=[2], registry=custom)
+    def users(request):
+        return HttpResponse("ok")
+
+    request = RequestFactory().get("/api/v2/users/")
+    request.resolver_match = resolve(
+        "/api/v2/users/", urlconf=tuple(custom.urlpatterns)
+    )
+    request._django_api_version_negotiated = True
+    request.api_version = 3
+    request.version = "5"
+
+    assert _extract_version(request) == 2
+
+
+def test_package_owned_unversioned_route_blocks_parent_and_request_fallbacks():
+    from django.urls import include, path, resolve
+
+    from django_api_versioning import UrlRegistry, endpoint
+    from django_api_versioning.lifecycle import _extract_version
+
+    custom = UrlRegistry()
+
+    @endpoint("users/", registry=custom)
+    def users(request):
+        return HttpResponse("ok")
+
+    urlconf = (path("api/v2/", include(tuple(custom.urlpatterns))),)
+    request = RequestFactory().get("/api/v2/users/")
+    request.resolver_match = resolve("/api/v2/users/", urlconf=urlconf)
+    request.version = "5"
+    request._django_api_version_negotiated = True
+    request.api_version = 3
+
+    assert _extract_version(request) is None
+
+
+def test_external_matched_route_uses_negotiated_then_route_then_legacy_version():
+    from django.urls import path, resolve
+
+    from django_api_versioning.lifecycle import _extract_version
+
+    def external_view(request):
+        return HttpResponse("external")
+
+    urlconf = (path("api/v3/external/", external_view),)
+    request = RequestFactory().get("/api/v3/external/")
+    request.resolver_match = resolve("/api/v3/external/", urlconf=urlconf)
+    request.version = "5"
+
+    # A resolved external route's explicit version in its route string wins
+    # over the generic DRF/application request.version fallback.
+    assert _extract_version(request) == 3
+
+    # Middleware-selected negotiation has stronger provenance than the
+    # external route string.
+    request._django_api_version_negotiated = True
+    request.api_version = 4
+    assert _extract_version(request) == 4
+
+
+def test_unresolved_request_prefers_marked_negotiation_over_legacy_version():
+    from django_api_versioning.lifecycle import _extract_version
+
+    request = RequestFactory().get("/api/v2/missing/")
+    request.version = "3"
+    request._django_api_version_negotiated = True
+    request.api_version = 4
+
+    assert _extract_version(request) == 4
+
+
+def test_external_route_without_api_version_retains_request_version_fallback():
+    from django.urls import path, resolve
+
+    from django_api_versioning.lifecycle import _extract_version
+
+    def external_view(request):
+        return HttpResponse("external")
+
+    urlconf = (path("documents/", external_view),)
+    request = RequestFactory().get("/documents/")
+    request.resolver_match = resolve("/documents/", urlconf=urlconf)
+    request.version = 5
+
+    assert _extract_version(request) == 5
+
+
+def test_invalid_negotiated_version_is_ignored_without_raising():
+    from django_api_versioning.lifecycle import _extract_version
+
+    request = RequestFactory().get("/api/v2/missing/")
+    request._django_api_version_negotiated = True
+    request.api_version = True
+    request.requested_api_version = 2.5
+    request.version = "3"
+
+    assert _extract_version(request) == 3
+
+
+def test_path_negotiation_and_lifecycle_share_exact_route_version():
+    from django.test import override_settings
+    from django.urls import resolve
+
+    from django_api_versioning import UrlRegistry, endpoint
+    from django_api_versioning.negotiation import VersionNegotiationMiddleware
+
+    custom = UrlRegistry()
+
+    @endpoint("users/", versions=[2], registry=custom)
+    def users(request):
+        return HttpResponse("view")
+
+    def downstream(request):
+        # Simulate a later DRF/application version assignment. The exact
+        # package-owned route must remain authoritative for lifecycle policy.
+        request.version = "3"
+        request.resolver_match = resolve(
+            request.path_info, urlconf=tuple(custom.urlpatterns)
+        )
+        return HttpResponse("ok")
+
+    request = RequestFactory().get("/api/v2/users/")
+    with override_settings(
+        API_VERSIONING_SCHEME="path",
+        API_BASE_PATH="api/v{version}/",
+        API_MIN_VERSION=1,
+        API_MAX_VERSION=3,
+        API_VERSION_LIFECYCLE={
+            2: {
+                "status": "deprecated",
+                "deprecated_at": "2025-01-01T00:00:00Z",
+            }
+        },
+    ):
+        response = VersionNegotiationMiddleware(LifecycleMiddleware(downstream))(
+            request
+        )
+
+    assert request._django_api_version_negotiated is True
+    assert request.version == "3"
+    assert response["Deprecation"] == "@1735689600"
+
+
+def test_lifecycle_exception_skips_response_processing():
+    from django.test import override_settings
+    from django.urls import resolve
+
+    from django_api_versioning import UrlRegistry, endpoint
+
+    custom = UrlRegistry()
+
+    @endpoint("users/", versions=[2], registry=custom)
+    def users(request):
+        return HttpResponse("ok")
+
+    request = RequestFactory().get("/api/v2/users/")
+    request.resolver_match = resolve(
+        "/api/v2/users/", urlconf=tuple(custom.urlpatterns)
+    )
+    response_processing = []
+
+    def fail(_request):
+        raise RuntimeError("downstream view failed")
+
+    middleware = LifecycleMiddleware(fail)
+    original_process_response = middleware.process_response
+
+    def observe_response(current_request, response):
+        response_processing.append(True)
+        return original_process_response(current_request, response)
+
+    middleware.process_response = observe_response
+
+    with override_settings(
+        API_VERSION_LIFECYCLE={
+            2: {
+                "status": "deprecated",
+                "deprecated_at": "2025-01-01T00:00:00Z",
+            }
+        }
+    ):
+        assert middleware.process_view(request, fail, [], {}) is None
+        with pytest.raises(RuntimeError, match="downstream view failed"):
+            middleware(request)
+
+    assert request._django_api_version_lifecycle_state[0] == 2
+    assert response_processing == []
+
+
+@pytest.mark.parametrize(
+    ("request_path", "expected_version"),
+    [
+        ("/documents/missing/", None),
+        ("/api/v2/missing/", 2),
+        ("/api/v2/api/v3/missing/", None),
+        ("/api/v2/api/v2/missing/", 2),
+    ],
+)
+def test_unresolved_path_fallback_requires_one_distinct_version(
+    request_path, expected_version
+):
+    from django_api_versioning.lifecycle import _extract_version
+
+    request = RequestFactory().get(request_path)
+
+    assert _extract_version(request) == expected_version
+
+
+
+def test_invalid_generic_request_version_falls_back_to_unambiguous_path():
+    from django_api_versioning.lifecycle import _extract_version
+
+    request = RequestFactory().get("/api/v2/missing/")
+    request.version = True
+
+    assert _extract_version(request) == 2
