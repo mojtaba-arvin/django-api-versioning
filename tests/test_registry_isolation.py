@@ -255,3 +255,97 @@ def test_router_snapshot_metadata_names_are_runtime_contract():
     assert actual == expected
     assert len(actual) == len(set(actual))
     assert registry_module._PATTERN_STATE_ATTRIBUTES == expected
+
+
+def test_urlconf_reimport_and_autoreload_rebuild_one_custom_registry_pattern(
+    tmp_path, monkeypatch
+):
+    module_name = "django_api_versioning_urlconf_reload_probe"
+    module_path = tmp_path / f"{module_name}.py"
+    module_path.write_text(
+        "from django.http import HttpResponse\n"
+        "from django.urls import path\n"
+        "from django_api_versioning import UrlRegistry\n"
+        "registry = UrlRegistry()\n"
+        "def widget(request):\n"
+        "    return HttpResponse('ok')\n"
+        "registry.register_urlpattern(\n"
+        "    path('api/v1/widgets/', widget, name='widget'),\n"
+        "    route_version=1,\n"
+        "    logical_endpoint='widget',\n"
+        ")\n"
+        "urlpatterns = tuple(registry.urlpatterns)\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    importlib.invalidate_caches()
+    sys.modules.pop(module_name, None)
+
+    previous_registries = []
+    try:
+        module = importlib.import_module(module_name)
+        assert len(module.urlpatterns) == 1
+        assert (
+            module.urlpatterns[0]._django_api_versioning_registry_owner
+            is module.registry
+        )
+
+        # A normal repeated import is served from sys.modules, not registered again.
+        assert importlib.import_module(module_name) is module
+        assert len(module.registry.urlpatterns) == 1
+
+        # Django autoreload re-executes URLconf code in a new module/process.
+        # Each reload must rebuild exactly one pattern in a fresh registry.
+        for _ in range(2):
+            previous_registry = module.registry
+            previous_registries.append(previous_registry)
+            module = importlib.reload(module)
+            assert len(module.urlpatterns) == 1
+            assert len(module.registry.urlpatterns) == 1
+            assert module.registry is not previous_registry
+            assert len(previous_registry.urlpatterns) == 1
+            assert (
+                module.urlpatterns[0]._django_api_versioning_registry_owner
+                is module.registry
+            )
+
+        clear_url_caches()
+        match = resolve("/api/v1/widgets/", urlconf=module.urlpatterns)
+        assert module.registry.for_resolver_match(match) is module.registry
+        assert registry_module.registry.urlpatterns == []
+
+        # A fresh interpreter is the process-restart boundary used by Django
+        # autoreload; it must import the URLconf with one isolated pattern too.
+        repository_root = Path(__file__).resolve().parents[1]
+        probe = (
+            "import importlib; "
+            f"module = importlib.import_module({module_name!r}); "
+            "assert len(module.urlpatterns) == 1; "
+            "assert len(module.registry.urlpatterns) == 1; "
+            "assert module.urlpatterns[0]._django_api_versioning_registry_owner "
+            "is module.registry; "
+            "from django_api_versioning.registry import registry; "
+            "assert registry.urlpatterns == []"
+        )
+        subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=repository_root,
+            env={
+                **os.environ,
+                "PYTHONPATH": os.pathsep.join(
+                    [
+                        str(tmp_path),
+                        str(repository_root),
+                        os.environ.get("PYTHONPATH", ""),
+                    ]
+                ),
+            },
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        assert all(len(registry.urlpatterns) == 1 for registry in previous_registries)
+    finally:
+        sys.modules.pop(module_name, None)
+        importlib.invalidate_caches()
+        clear_url_caches()
