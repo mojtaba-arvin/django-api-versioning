@@ -263,18 +263,18 @@ def test_urlconf_reimport_and_autoreload_rebuild_one_custom_registry_pattern(
     module_name = "django_api_versioning_urlconf_reload_probe"
     module_path = tmp_path / f"{module_name}.py"
     module_path.write_text(
-        "from django.http import HttpResponse\\n"
-        "from django.urls import path\\n"
-        "from django_api_versioning import UrlRegistry\\n"
-        "registry = UrlRegistry()\\n"
-        "def widget(request):\\n"
-        "    return HttpResponse('ok')\\n"
-        "registry.register_urlpattern(\\n"
-        "    path('api/v1/widgets/', widget, name='widget'),\\n"
-        "    route_version=1,\\n"
-        "    logical_endpoint='widget',\\n"
-        ")\\n"
-        "urlpatterns = tuple(registry.urlpatterns)\\n",
+        "from django.http import HttpResponse\n"
+        "from django.urls import path\n"
+        "from django_api_versioning import UrlRegistry\n"
+        "registry = UrlRegistry()\n"
+        "def widget(request):\n"
+        "    return HttpResponse('ok')\n"
+        "registry.register_urlpattern(\n"
+        "    path('api/v1/widgets/', widget, name='widget'),\n"
+        "    route_version=1,\n"
+        "    logical_endpoint='widget',\n"
+        ")\n"
+        "urlpatterns = tuple(registry.urlpatterns)\n",
         encoding="utf-8",
     )
     monkeypatch.syspath_prepend(str(tmp_path))
@@ -300,9 +300,7 @@ def test_urlconf_reimport_and_autoreload_rebuild_one_custom_registry_pattern(
             assert len(module.urlpatterns) == 1
             assert len(module.registry.urlpatterns) == 1
             assert module.registry is not previous_registry
-            assert previous_registry.urlpatterns == [
-                previous_registry.urlpatterns[0]
-            ]
+            assert len(previous_registry.urlpatterns) == 1
             assert (
                 module.urlpatterns[0]._django_api_versioning_registry_owner
                 is module.registry
