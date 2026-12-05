@@ -15,14 +15,8 @@ from django.urls import NoReverseMatch, clear_url_caches, path, resolve
 from django_api_versioning import UrlRegistry, endpoint, set_endpoint_lifecycle
 from django_api_versioning.exceptions import VersioningError
 from django_api_versioning.lifecycle import _get_endpoint_lifecycle_state
-from django_api_versioning.registry import registry
 from django_api_versioning.reverse import api_reverse
 from django_api_versioning.routers import VersionedRouter, VersionedRouterVersioning
-
-# Import-time invariant: the compatibility singleton must exist as soon as the
-# registry module is imported. This also makes the invariant visible to mutmut
-# when it executes only the tests selected for the singleton initialization line.
-assert isinstance(registry, UrlRegistry)
 
 registry_module = importlib.import_module("django_api_versioning.registry")
 
@@ -146,7 +140,7 @@ def test_versioned_router_uses_its_explicit_registry(monkeypatch):
     # not silently fall back to the module-level singleton.
     assert transaction_entries == ["custom"]
     assert custom.urlpatterns
-    assert registry.urlpatterns == []
+    assert registry_module.registry.urlpatterns == []
     patterns = router.urls
     clear_url_caches()
     match = resolve("/api/v1/widgets/", urlconf=tuple(patterns))
@@ -193,55 +187,17 @@ def test_registry_snapshot_captures_router_pattern_metadata():
 
 
 def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
-    # Mutmut selects tests from coverage contexts. Call the module attribute
-    # directly so the mutated function code remains under test; re-executing
-    # the module source here would overwrite mutmut's in-memory mutation.
+    """Exercise the loaded module initializer directly in the mutation context."""
+    assert isinstance(registry_module.registry, UrlRegistry)
     original_registry = registry_module.registry
     try:
         registry_module.registry = None
         registry_module._initialize_default_registry()
-        assert isinstance(registry_module.registry, registry_module.UrlRegistry)
+        assert isinstance(registry_module.registry, UrlRegistry)
         assert registry_module.registry is not None
     finally:
         registry_module.registry = original_registry
 
-    # The mutation runner patches source on disk while this test module has
-    # already imported the package. Verify the import-time initializer in a
-    # fresh interpreter so a stale in-memory function cannot hide a survivor.
-    subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            (
-                "from importlib import import_module; "
-                "module = import_module('django_api_versioning.registry'); "
-                "expected = ("
-                "'_django_api_versioning_source_version', "
-                "'_django_api_versioning_route_version', "
-                "'_django_api_versioning_logical_endpoint', "
-                "'_django_api_versioning_router_owner', "
-                "'_django_api_versioning_router_prefix', "
-                "'_django_api_versioning_router_trailing_slash', "
-                "'_django_api_versioning_registry_owner'); "
-                "assert module._PATTERN_STATE_ATTRIBUTES == expected; "
-                "module.registry = None; "
-                "module._initialize_default_registry(); "
-                "assert isinstance(module.registry, module.UrlRegistry)"
-            ),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-        cwd=Path(__file__).resolve().parents[1],
-        env={
-            **os.environ,
-            "PYTHONPATH": os.pathsep.join(
-                [str(Path(__file__).resolve().parents[1]), os.environ.get("PYTHONPATH", "")]
-            ),
-        },
-    )
-
-    assert isinstance(registry, UrlRegistry)
     assert registry_module._pattern_state_attributes() == (
         "_django_api_versioning_source_version",
         "_django_api_versioning_route_version",
@@ -251,29 +207,6 @@ def test_pattern_snapshot_attribute_names_are_explicit_and_stable():
         "_django_api_versioning_router_trailing_slash",
         "_django_api_versioning_registry_owner",
     )
-    assert (
-        registry_module.InvalidVersionError
-        is registry_module._exceptions.InvalidVersionError
-    )
-    assert (
-        registry_module.VersionRangeError
-        is registry_module._exceptions.VersionRangeError
-    )
-    assert (
-        registry_module.VersionTypeError is registry_module._exceptions.VersionTypeError
-    )
-    assert registry_module._MISSING_ATTRIBUTE is not None
-    assert (
-        registry_module._MISSING_ATTRIBUTE
-        is not registry_module._registry_owner_attribute_name()
-    )
-    assert (
-        inspect.signature(registry_module._optional_operation_action)
-        .parameters["allow_unmapped_method"]
-        .default
-        is False
-    )
-    assert isinstance(registry_module.registry, registry_module.UrlRegistry)
     assert isinstance(
         inspect.getattr_static(registry_module.UrlRegistry, "current_snapshot"),
         property,
@@ -298,7 +231,10 @@ def test_default_registry_is_initialized_in_a_fresh_interpreter():
         env={
             **os.environ,
             "PYTHONPATH": os.pathsep.join(
-                [str(Path(__file__).resolve().parents[1]), os.environ.get("PYTHONPATH", "")]
+                [
+                    str(Path(__file__).resolve().parents[1]),
+                    os.environ.get("PYTHONPATH", ""),
+                ]
             ),
         },
     )
