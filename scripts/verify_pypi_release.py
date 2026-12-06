@@ -284,7 +284,8 @@ def validate_distribution_metadata(
         elif kind == "sdist":
             with tarfile.open(path, mode="r:gz") as archive:
                 members = [
-                    member for member in archive.getmembers()
+                    member
+                    for member in archive.getmembers()
                     if member.isfile() and PurePosixPath(member.name).name == "PKG-INFO"
                 ]
                 if len(members) != 1:
