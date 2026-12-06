@@ -163,7 +163,6 @@ def _validate_github_release_permissions(errors: list[str]) -> None:
         errors.append("GitHub Release creation must not receive PyPI OIDC permissions")
 
 
-
 def _validate_repository_operations_permissions(errors: list[str]) -> None:
     workflow = WORKFLOWS / "repository-operations.yml"
     policy_path = Path(".github/repository-operations-policy.json")
