@@ -8,17 +8,6 @@ Use the connected GitHub integration directly for supported GitHub API operation
 
 A successful read does not prove write access. Report exact permission/API failures. Never ask for a PAT, App key, installation token, or secret.
 
-### Operation-specific boundaries
-
-| Operation | Standard capability | Required handling |
-|---|---|---|
-| Add/remove Issue labels | Connector-direct when the integration exposes the label operation and Issues: write is granted | Prefer existing labels; verify the final label set. Do not create or redefine labels unless explicitly requested. |
-| Dispatch a workflow | Not part of Gateway task-v1 | Use only an explicit connector workflow-dispatch action with Actions: write. A `workflow_dispatch` declaration alone does not grant dispatch access. Otherwise report `WORKFLOW_DISPATCH_NOT_AVAILABLE`. |
-| Delete a branch | Not an arbitrary Gateway task | Use an explicit connector branch-delete action if exposed, or a pre-existing reviewed cleanup workflow limited to its documented scope. Re-read branch SHA/protection and open-PR references immediately before deletion. Never delete the default/protected branch or a branch used by an open PR. Otherwise report `BRANCH_DELETE_NOT_AVAILABLE`. |
-| Publish a release | Not part of ordinary Bootstrap/task-v1 | Never execute interactive `make release` through inspect/test/build. Use only the separate privileged Python/PyPI release executor after all independent-approval, tag-protection, exact-source, registry, and read-back gates pass. Otherwise report the exact release blocker. |
-
-Bootstrap persists these boundaries; it does not create connector tools, grant Actions: write, or turn the standard Gateway into a generic GitHub API proxy.
-
 ## Standard repository-local execution
 
 Every repository receives the same public [GitHub Agent Gateway](https://github.com/mojtaba-arvin/github-agent-gateway) integration and the same canonical files:
@@ -86,3 +75,26 @@ Never add privileged operations to task-v1, expose privileged credentials to the
 ## Actions disabled
 
 If Actions are disabled, keep the canonical files and policy unchanged, report `NOT_ENABLED`, and continue using connector-direct GitHub API operations where available. Never route execution through the private `commands` repository or another repository.
+
+
+## Optional GitHub operations (not part of task-v1)
+
+Issue labels remain connector-direct. Do not install a second privileged label executor.
+
+The target repository may opt into the Gateway repository-operations workflow only through a reviewed PR and an explicit protected policy:
+
+- workflow.dispatch: exact allowlisted workflow path, protected default branch only, typed/regex-bounded inputs, executor-owned request ID, exact workflow-run read-back. The apply job receives Actions: write only.
+- branch.delete: one branch and full expected SHA; rejects default/protected branches, stale SHA, and open PR head/base references; requires an independent reviewer in the protected github-admin Environment, Prevent self-review, default-branch-only deployment restrictions, and exact-ref absence read-back. The apply job receives Contents: write only for the deletion operation.
+- Keep branch_deletion.enabled=false unless the owner explicitly enables it after reviewing the GitHub REST API limitation: delete-ref has no atomic compare-and-delete SHA precondition, so an external push can race the final check.
+
+Report these independently as NOT_INSTALLED, BLOCKED_NO_INDEPENDENT_APPROVER, AVAILABLE_VERIFIED, or UNVERIFIED. Never add write permissions to agent-task.yml.
+
+## Optional Python/PyPI release
+
+The release capability is separate from the standard baseline and is installed only after explicit user authorization and live compatibility checks. It requires both:
+- .github/workflows/agent-python-pypi-release.yml
+- .github/workflows/release-qualification.yml
+
+The release preview dispatches a read-only full quality qualification on the exact current protected default-branch SHA. Only after an independent release-approval Environment approval does the separate target-only Release App create the exact annotated tag; the existing publisher performs Trusted Publishing/OIDC and PyPI read-back. Require static package metadata, exact changelog heading, lockfile, release-evidence verifier, protected tag rules, independent reviewer/Prevent self-review, and the Release App's minimal Contents: write scope. No make release command is executed by task-v1.
+
+Report release as RELEASE_NOT_IMPLEMENTED, RELEASE_TEMPLATE_INSTALLED, RELEASE_PREFLIGHT_VERIFIED, RELEASE_AWAITING_OWNER_APPROVAL, TAG_CREATED, PUBLISHED, or FAILED. A workflow file or successful qualification alone does not mean a package was released.
