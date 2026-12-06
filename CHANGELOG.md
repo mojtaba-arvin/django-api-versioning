@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Export `UrlRegistry` from the package root so applications can create isolated route registries for independently composed URLconfs and DRF routers. The existing module-level registry remains the default; custom registries are opt-in and own their routes, removal boundaries, snapshots, transactions, and endpoint lifecycle metadata.
+- Allow `@endpoint`, endpoint lifecycle declarations, and `VersionedRouter` to receive an explicit `UrlRegistry` instance. See the [public API reference](docs/reference/index.md#public-import-stability) and [explicit registry contract](docs/reference/versioning-contract.md#17-explicit-registry-instances).
+
+### Changed
+
+- Make lifecycle version selection deterministic across package-owned routes, external routes, middleware negotiation, and unresolved requests. Exact package-owned route metadata is authoritative (including an explicitly unversioned route); external routes prefer an explicitly negotiated version, then the resolved route, then the legacy request-version value. Unresolved requests prefer middleware negotiation, then the compatibility request-version value, and finally an unambiguous path fallback.
+- Track middleware negotiation provenance explicitly so lifecycle policy does not mistake arbitrary application or DRF request attributes for a version selected by this package. See the [canonical lifecycle and negotiation contract](docs/reference/versioning-contract.md#12-version-lifecycle-headers).
+
+### Compatibility
+
+- Existing applications that use the default module-level registry require no migration. Isolated registries are opt-in; pass the same instance to related endpoint declarations, lifecycle declarations, or router construction, and compose that instance's patterns into the application's URLconf.
+- Django REST Framework remains optional for Django-native endpoint and registry use. The registry API does not add a runtime dependency.
+
+
 ## [1.4.2] - 2026-11-26
 
 ### Compatibility
