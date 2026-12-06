@@ -29,19 +29,14 @@ def _normalized_name(value: str) -> str:
     return re.sub(r"[-_.]+", "-", value).lower()
 
 
-def validate_manifest(manifest: object) -> dict:
-    if not isinstance(manifest, dict) or manifest.get("schema_version") != 1:
-        raise VerificationError("Unsupported or malformed release manifest.")
-    for key in ("package", "version", "repository", "tag", "source_commit", "tag_object_sha"):
-        if not isinstance(manifest.get(key), str) or not manifest[key]:
-            raise VerificationError(f"Manifest is missing {key}.")
-    if not re.fullmatch(r"[0-9a-f]{40}", manifest["source_commit"]):
-        raise VerificationError("Manifest source_commit must be a full lowercase Git SHA.")
-    if not re.fullmatch(r"[0-9a-f]{40}", manifest["tag_object_sha"]):
-        raise VerificationError("Manifest tag_object_sha must be a full lowercase Git SHA.")
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", manifest["repository"]):
-        raise VerificationError("Manifest repository must be owner/name.")
-    artifacts = manifest.get("artifacts")
+def _require_manifest_text(manifest: dict, key: str) -> str:
+    value = manifest.get(key)
+    if not isinstance(value, str) or not value:
+        raise VerificationError(f"Manifest is missing {key}.")
+    return value
+
+
+def _validate_artifacts(artifacts: object) -> None:
     if not isinstance(artifacts, list) or len(artifacts) != 2:
         raise VerificationError("Manifest must record exactly one wheel and one sdist.")
     kinds = set()
@@ -54,8 +49,13 @@ def validate_manifest(manifest: object) -> dict:
         digest = artifact.get("sha256")
         if kind not in {"wheel", "sdist"} or kind in kinds:
             raise VerificationError("Manifest must contain one unique wheel and one unique sdist.")
-        if not isinstance(filename, str) or not filename or filename in filenames:
-            raise VerificationError("Artifact filenames must be non-empty and unique.")
+        if (
+            not isinstance(filename, str)
+            or not filename
+            or filename in filenames
+            or Path(filename).name != filename
+        ):
+            raise VerificationError("Artifact filenames must be safe, non-empty, and unique.")
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise VerificationError(f"Artifact {filename} has an invalid SHA-256.")
         if kind == "wheel" and not filename.endswith(".whl"):
@@ -66,19 +66,52 @@ def validate_manifest(manifest: object) -> dict:
         filenames.add(filename)
     if kinds != {"wheel", "sdist"}:
         raise VerificationError("Manifest must contain one wheel and one sdist.")
-    smoke = manifest.get("smoke")
-    if (
-        not isinstance(smoke, dict)
-        or not isinstance(smoke.get("django_version"), str)
-        or smoke.get("drf_absent") is not True
-    ):
-        raise VerificationError("Manifest must record the clean-install Django version and DRF absence.")
-    release = manifest.get("github_release")
+
+
+def _validate_smoke_record(smoke: object) -> None:
+    if not isinstance(smoke, dict) or not isinstance(smoke.get("django_version"), str):
+        raise VerificationError("Manifest is missing the clean-install Django version.")
+    if smoke.get("drf_absent") is not True:
+        raise VerificationError("Manifest must require DRF to remain absent in the smoke environment.")
+
+
+def _validate_release_record(release: object) -> None:
     if not isinstance(release, dict) or not isinstance(release.get("id"), int):
         raise VerificationError("Manifest is missing the GitHub Release identity.")
-    run = manifest.get("publish_workflow_run")
+    if not isinstance(release.get("published_at"), str) or not release["published_at"]:
+        raise VerificationError("Manifest is missing the GitHub Release publication timestamp.")
+
+
+def _validate_workflow_record(run: object) -> None:
     if not isinstance(run, dict) or not isinstance(run.get("id"), int):
         raise VerificationError("Manifest is missing the publication workflow run identity.")
+    if not isinstance(run.get("workflow_id"), int) or run.get("event") != "push":
+        raise VerificationError("Manifest is missing the publication workflow identity.")
+    if run.get("status") != "completed" or run.get("conclusion") != "success":
+        raise VerificationError("Manifest must record a successful completed publication run.")
+    if not isinstance(run.get("head_branch"), str) or not isinstance(run.get("head_sha"), str):
+        raise VerificationError("Manifest is missing the publication workflow source identity.")
+
+
+def validate_manifest(manifest: object) -> dict:
+    if not isinstance(manifest, dict) or type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1:
+        raise VerificationError("Unsupported or malformed release manifest.")
+    for key in ("package", "version", "repository", "tag", "source_commit", "tag_object_sha"):
+        _require_manifest_text(manifest, key)
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", manifest["package"]):
+        raise VerificationError("Manifest package name contains unsafe characters.")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+!-]*", manifest["version"]):
+        raise VerificationError("Manifest version contains unsafe characters.")
+    if not re.fullmatch(r"[0-9a-f]{40}", manifest["source_commit"]):
+        raise VerificationError("Manifest source_commit must be a full lowercase Git SHA.")
+    if not re.fullmatch(r"[0-9a-f]{40}", manifest["tag_object_sha"]):
+        raise VerificationError("Manifest tag_object_sha must be a full lowercase Git SHA.")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", manifest["repository"]):
+        raise VerificationError("Manifest repository must be owner/name.")
+    _validate_artifacts(manifest.get("artifacts"))
+    _validate_smoke_record(manifest.get("smoke"))
+    _validate_release_record(manifest.get("github_release"))
+    _validate_workflow_record(manifest.get("publish_workflow_run"))
     return manifest
 
 
