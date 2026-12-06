@@ -1,0 +1,89 @@
+name: Verify published PyPI release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "release-manifests/**"
+      - "scripts/verify_pypi_release.py"
+      - ".github/workflows/verify-published-release.yml"
+  workflow_dispatch:
+    inputs:
+      manifest:
+        description: Release manifest path to verify.
+        type: string
+        required: true
+        default: release-manifests/v1.5.0.json
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: verify-published-release-${ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify published files and installed distributions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out verifier and release manifest
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${ github.event_name == 'push' && github.sha || github.ref }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Retrieve and verify published PyPI and GitHub release metadata
+        id: verify
+        env:
+          GITHUB_TOKEN: ${ secrets.GITHUB_TOKEN }}
+          MANIFEST: ${ github.event.inputs.manifest || 'release-manifests/v1.5.0.json' }}
+        run: >-
+          python scripts/verify_pypi_release.py
+          --manifest "$MANIFEST"
+          --output-dir "$RUNNER_TEMP/pypi-release"
+          --github-output "$GITHUB_OUTPUT"
+
+      - name: Check out the exact source commit used for the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${ steps.verify.outputs.source_commit }}
+          path: release-source
+          persist-credentials: false
+
+      - name: Install the PyPI-downloaded wheel in a clean environment
+        env:
+          DJANGO_VERSION: ${ steps.verify.outputs.django_version }}
+          WHEEL_PATH: ${ steps.verify.outputs.wheel_path }}
+        run: |
+          python -m venv "$RUNNER_TEMP/wheel-venv"
+          "$RUNNER_TEMP/wheel-venv/bin/python" -m pip install --disable-pip-version-check "Django==$DJANGO_VERSION"
+          "$RUNNER_TEMP/wheel-venv/bin/python" -m pip install --no-deps "$WHEEL_PATH"
+          "$RUNNER_TEMP/wheel-venv/bin/python" -m pip check
+          if "$RUNNER_TEMP/wheel-venv/bin/python" -c "import rest_framework" >/dev/null 2>&1; then
+            echo "DRF must remain absent from the clean wheel smoke environment." >&2
+            exit 1
+          fi
+          (cd "$RUNNER_TEMP" && "$RUNNER_TEMP/wheel-venv/bin/python" "$GITHUB_WORKSPACE/release-source/scripts/smoke_installed_wheel.py")
+
+      - name: Build and install the PyPI-downloaded source distribution in a clean environment
+        env:
+          DJANGO_VERSION: ${ steps.verify.outputs.django_version }}
+          SDIST_PATH: ${ steps.verify.outputs.sdist_path }}
+        run: |
+          python -m venv "$RUNNER_TEMP/sdist-venv"
+          "$RUNNER_TEMP/sdist-venv/bin/python" -m pip install --disable-pip-version-check "Django==$DJANGO_VERSION"
+          "$RUNNER_TEMP/sdist-venv/bin/python" -m pip install --no-deps "$SDIST_PATH"
+          "$RUNNER_TEMP/sdist-venv/bin/python" -m pip check
+          if "$RUNNER_TEMP/sdist-venv/bin/python" -c "import rest_framework" >/dev/null 2>&1; then
+            echo "DRF must remain absent from the clean sdist smoke environment." >&2
+            exit 1
+          fi
+          (cd "$RUNNER_TEMP" && "$RUNNER_TEMP/sdist-venv/bin/python" "$GITHUB_WORKSPACE/release-source/scripts/smoke_installed_wheel.py")
