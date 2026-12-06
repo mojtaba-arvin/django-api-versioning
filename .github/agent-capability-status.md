@@ -1,55 +1,40 @@
 # Agent Capability Status
 
-This file records observed repository-specific availability. It does not change the standard Gateway policy or grant permissions.
+This file records observed repository-specific availability. It does not change standard task-v1 permissions or grant credentials.
 
 ## Repository-local execution
 
-- Standard Gateway policy/workflow/scripts: installed on `main` at `23a15c1e0d7d14ef113be32d876308c89f2693bc`.
-- Pinned Gateway revision: `354fb3ceb133764a8842abcb1f9d8f0879bf51f9` (immutable; task-v1 schema and workflow reviewed).
+- Standard Gateway policy/workflow/scripts remain canonical and read-only.
+- Pinned Gateway revision: `cc46b0a986165b0461ace39a54b49ea51bdd609e`.
 - Trusted requester: GitHub actor ID `6056661`.
-- Task types: `inspect`, `test`, `build` only; read-only and secret-free.
-- End-to-end state: `AVAILABLE_VERIFIED`; the exact-head inspect smoke test completed successfully (evidence below).
+- Task types: `inspect`, `test`, `build` only; no task-v1 write permission.
+- Last verified end-to-end inspect request: `bootstrap-20261206-001`, Issue #332, run [#47692532450](https://github.com/mojtaba-arvin/django-api-versioning/actions/runs/47692532450), target SHA `23a15c1e0d7d14ef113be32d876308c89f2693bc`, conclusion `success`.
 
-## Verified Gateway smoke test
+## Canonical files and operation extensions
 
-- Request ID: `bootstrap-20261206-001`
-- Request Issue: [#332](https://github.com/mojtaba-arvin/django-api-versioning/issues/332) (closed as completed)
-- Workflow run: [#47692532450](https://github.com/mojtaba-arvin/django-api-versioning/actions/runs/47692532450)
-- Task type: `inspect`
-- Exact target SHA: `23a15c1e0d7d14ef113be32d876308c89f2693bc`
-- Validation job: `Authenticate and validate task` — success
-- Execution job: `Run repository-owned task script` — success
-- Overall workflow conclusion: `success`
-- The runner log confirms `GITHUB_TOKEN` permissions were `contents: read` and `metadata: read`; no write permission or secret was used.
-- The repository-owned inspect script reported the same target SHA and enumerated the repository files without modifying the checkout.
-
-### Canonical file blob SHAs at the verified target
-
-| File | Blob SHA |
-|---|---|
-| `.github/agent-policy.json` | `5eeb9fd101885fcc001f91a6037a7817a1bf4af5` |
-| `.github/workflows/agent-task.yml` | `500ea9df89ca8248f182ad1dd03b13730d27c66e` |
-| `.github/agent-tasks/inspect.sh` | `de1927073a77276a51f6a035392008f89ad7475a` |
-| `.github/agent-tasks/test.sh` | `edfdd9ad76788779f3a734e23f3c0f52c76450bf` |
-| `.github/agent-tasks/build.sh` | `a93536ec2ad41fc37fecbc4d343697ad8602158c` |
-| `.github/agent-capabilities.md` | `bf15b7af128b61d1782b19d6171e25c627499f12` |
-| `AGENTS.md` | `3d85409e0bbc1c9b8b9ced31d6eefecb0b55dc4b` (6,473 characters; within the 6,500-character validator limit) |
+- Standard task policy, workflow, and scripts are unchanged except for the reviewed immutable Gateway pin.
+- `.github/workflows/repository-operations.yml` is installed from the Gateway template.
+- `.github/repository-operations-policy.json` allowlists only `.github/workflows/agent-tooling.yml` for workflow dispatch; ref is fixed to the protected default branch and the only input is the executor-owned request ID.
+- `.github/workflows/agent-tooling.yml` exposes the required correlation input and uses it in `run-name`; it performs repository policy/tooling validation and has no write permission.
+- Branch deletion is opt-in enabled in policy but remains fail-closed: the apply job requires an independent required reviewer, Prevent self-review, and a deployment branch policy limited to the protected default branch. It rejects protected/default branches, stale SHAs, and branches referenced by open PRs.
+- These new operations remain `UNVERIFIED` until exact workflow-run and branch-deletion read-back evidence is recorded.
 
 ## GitHub operations
 
-| Operation | Observed state | Scope |
+| Operation | State | Scope |
 |---|---|---|
-| Add/remove Issue labels | `SUPPORTED_CONNECTOR_DIRECT` | The connected GitHub integration exposes add/remove Issue-label operations. Use existing labels and verify read-back. |
-| Workflow dispatch | `NOT_AVAILABLE_IN_CONNECTED_INTEGRATION` | The current connected integration exposes no workflow-dispatch action. Standard Gateway task-v1 has no `actions: write`; a workflow's `workflow_dispatch` trigger does not grant the Agent dispatch access. |
-| Branch deletion | `LIMITED_AUTOMATED_CLEANUP` | Existing `.github/workflows/branch-cleanup.yml` deletes same-repository branches only when their PR is closed and no open PR still uses them; it also runs on main pushes, a weekly schedule, and manual dispatch. The connected integration does not expose arbitrary branch deletion or workflow dispatch. Do not delete arbitrary branches through task-v1. |
-| PyPI/GitHub release | `RELEASE_BLOCKED_TAG_PROTECTION` | `make release` is a local interactive entry point and is not safe to invoke from task-v1. Existing `publish.yml` publishes only after a `v*` tag push. The active release-tag ruleset currently has a RepositoryRole bypass actor; the required independent `release-approval` Environment and separate Release App were not verified. The canonical privileged release template is not installed. No Agent release is enabled. |
+| Add/remove Issue labels | `SUPPORTED_CONNECTOR_DIRECT` | Use the connected GitHub integration and verify the final label set. |
+| Workflow dispatch | `INSTALLED_UNVERIFIED` | Only `.github/workflows/agent-tooling.yml` is allowlisted; no arbitrary workflow, ref, or input dispatch. |
+| Branch deletion | `INSTALLED_UNVERIFIED` | One exact branch and expected SHA; default/protected/open-PR references are rejected; independent Environment approval and post-delete read-back are required. |
+| PyPI/GitHub release | `RELEASE_BLOCKED_TAG_PROTECTION` | Last observed tag ruleset included a RepositoryRole bypass actor. Do not install/enable the release executor or change tag protection until the live ruleset is re-read and reconciled without bypassing or weakening protection. |
 
 ## Existing workflows retained
 
-- `.github/workflows/agent-tooling.yml`: existing validation workflow; `workflow_dispatch` is declared but cannot be dispatched through the current connected integration.
-- `.github/workflows/branch-cleanup.yml`: existing guarded closed-PR branch cleanup; no arbitrary delete operation is added.
+- `.github/workflows/agent-tooling.yml`: now has a correlation input for the one allowlisted workflow dispatch; it remains read-only.
+- `.github/workflows/branch-cleanup.yml`: existing guarded cleanup for branches whose PRs are closed and which have no open PR references. It remains unchanged.
 - `.github/workflows/publish.yml`: existing tag-triggered PyPI Trusted Publishing and GitHub Release path; unchanged.
+- `.github/workflows/agent-python-pypi-release.yml` and `.github/workflows/release-qualification.yml`: intentionally not installed while tag protection is unresolved.
 
 ## Security decision
 
-No write permission, secret, PAT, App credential, release workflow, tag bypass, or custom Gateway task type was added. Release automation remains blocked rather than weakening the existing release-tag policy or inventing an approval identity.
+No PAT, App private key, installation token, write permission in task-v1, tag bypass, force push, or protection weakening was introduced. Workflow dispatch is isolated to the read-only agent-tooling workflow. Branch deletion is guarded by exact state checks and independent Environment approval. Release remains blocked until the tag ruleset is verified and compatible.
