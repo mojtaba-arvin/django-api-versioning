@@ -15,11 +15,7 @@ class ReleasePreflightError(RuntimeError):
 
 
 def _version_key(value: str) -> tuple[int, int, int]:
-    pattern = (
-        r"(?:0|[1-9][0-9]*)\."
-        r"(?:0|[1-9][0-9]*)\."
-        r"(?:0|[1-9][0-9]*)"
-    )
+    pattern = r"(?:0|[1-9][0-9]*)\." r"(?:0|[1-9][0-9]*)\." r"(?:0|[1-9][0-9]*)"
     if not re.fullmatch(pattern, value):
         raise ReleasePreflightError(
             f"Expected a stable X.Y.Z release version, got {value!r}."
