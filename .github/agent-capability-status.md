@@ -4,11 +4,36 @@ This file records observed repository-specific availability. It does not change 
 
 ## Repository-local execution
 
-- Standard Gateway policy/workflow/scripts: installed by this change; active on the protected default branch after merge.
+- Standard Gateway policy/workflow/scripts: installed on `main` at `23a15c1e0d7d14ef113be32d876308c89f2693bc`.
 - Pinned Gateway revision: `354fb3ceb133764a8842abcb1f9d8f0879bf51f9` (immutable; task-v1 schema and workflow reviewed).
 - Trusted requester: GitHub actor ID `6056661`.
 - Task types: `inspect`, `test`, `build` only; read-only and secret-free.
-- End-to-end state: `UNVERIFIED` until a harmless inspect request completes and its exact workflow run, request ID, target SHA, and result are read back.
+- End-to-end state: `AVAILABLE_VERIFIED`; the exact-head inspect smoke test completed successfully (evidence below).
+
+## Verified Gateway smoke test
+
+- Request ID: `bootstrap-20261206-001`
+- Request Issue: [#332](https://github.com/mojtaba-arvin/django-api-versioning/issues/332) (closed as completed)
+- Workflow run: [#47692532450](https://github.com/mojtaba-arvin/django-api-versioning/actions/runs/47692532450)
+- Task type: `inspect`
+- Exact target SHA: `23a15c1e0d7d14ef113be32d876308c89f2693bc`
+- Validation job: `Authenticate and validate task` — success
+- Execution job: `Run repository-owned task script` — success
+- Overall workflow conclusion: `success`
+- The runner log confirms `GITHUB_TOKEN` permissions were `contents: read` and `metadata: read`; no write permission or secret was used.
+- The repository-owned inspect script reported the same target SHA and enumerated the repository files without modifying the checkout.
+
+### Canonical file blob SHAs at the verified target
+
+| File | Blob SHA |
+|---|---|
+| `.github/agent-policy.json` | `5eeb9fd101885fcc001f91a6037a7817a1bf4af5` |
+| `.github/workflows/agent-task.yml` | `500ea9df89ca8248f182ad1dd03b13730d27c66e` |
+| `.github/agent-tasks/inspect.sh` | `de1927073a77276a51f6a035392008f89ad7475a` |
+| `.github/agent-tasks/test.sh` | `edfdd9ad76788779f3a734e23f3c0f52c76450bf` |
+| `.github/agent-tasks/build.sh` | `a93536ec2ad41fc37fecbc4d343697ad8602158c` |
+| `.github/agent-capabilities.md` | `bf15b7af128b61d1782b19d6171e25c627499f12` |
+| `AGENTS.md` | `3d85409e0bbc1c9b8b9ced31d6eefecb0b55dc4b` (6,473 characters; within the 6,500-character validator limit) |
 
 ## GitHub operations
 
