@@ -67,8 +67,12 @@ def validate_manifest(manifest: object) -> dict:
     if kinds != {"wheel", "sdist"}:
         raise VerificationError("Manifest must contain one wheel and one sdist.")
     smoke = manifest.get("smoke")
-    if not isinstance(smoke, dict) or not isinstance(smoke.get("django_version"), str):
-        raise VerificationError("Manifest is missing the clean-install Django version.")
+    if (
+        not isinstance(smoke, dict)
+        or not isinstance(smoke.get("django_version"), str)
+        or smoke.get("drf_absent") is not True
+    ):
+        raise VerificationError("Manifest must record the clean-install Django version and DRF absence.")
     release = manifest.get("github_release")
     if not isinstance(release, dict) or not isinstance(release.get("id"), int):
         raise VerificationError("Manifest is missing the GitHub Release identity.")
@@ -112,7 +116,10 @@ def validate_pypi_payload(manifest: dict, payload: object) -> dict[str, str]:
         expected_type = "bdist_wheel" if artifact["kind"] == "wheel" else "sdist"
         if item.get("packagetype") != expected_type:
             raise VerificationError(f"PyPI package type mismatch for {filename}.")
-        digest = item.get("digests", {}).get("sha256")
+        digests = item.get("digests")
+        if not isinstance(digests, dict):
+            raise VerificationError(f"PyPI digest metadata is missing for {filename}.")
+        digest = digests.get("sha256")
         if digest != artifact["sha256"]:
             raise VerificationError(f"PyPI metadata SHA-256 mismatch for {filename}.")
         found[filename] = _validate_download_url(item.get("url"))
