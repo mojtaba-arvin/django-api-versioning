@@ -220,7 +220,7 @@ def _validate_repository_operations_permissions(errors: list[str]) -> None:
         errors.append("Branch deletion must remain explicitly policy-gated")
 
     tooling = agent_tooling.read_text(encoding="utf-8")
-    if "run-name: Agent tooling request \${{ inputs.gateway_request_id }}" not in tooling:
+    if "run-name: Agent tooling request ${{ inputs.gateway_request_id }}" not in tooling:
         errors.append("Allowlisted agent-tooling workflow must expose the request ID in run-name")
     if not re.search(r"(?ms)^  workflow_dispatch:\n    inputs:\n      gateway_request_id:", tooling):
         errors.append("Allowlisted agent-tooling workflow must declare the request ID dispatch input")
