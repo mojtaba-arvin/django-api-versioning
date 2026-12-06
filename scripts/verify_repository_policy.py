@@ -163,6 +163,69 @@ def _validate_github_release_permissions(errors: list[str]) -> None:
         errors.append("GitHub Release creation must not receive PyPI OIDC permissions")
 
 
+
+def _validate_repository_operations_permissions(errors: list[str]) -> None:
+    workflow = WORKFLOWS / "repository-operations.yml"
+    policy_path = Path(".github/repository-operations-policy.json")
+    agent_tooling = WORKFLOWS / "agent-tooling.yml"
+    if not workflow.is_file() or not policy_path.is_file() or not agent_tooling.is_file():
+        errors.append("Repository operations require the canonical workflow, policy, and allowlisted agent-tooling workflow")
+        return
+
+    content = workflow.read_text(encoding="utf-8")
+    preview = _workflow_job_block(content, "preview")
+    dispatch = _workflow_job_block(content, "dispatch")
+    deletion = _workflow_job_block(content, "delete-branch")
+    if not preview or "contents: read" not in preview or "contents: write" in preview:
+        errors.append("Repository-operations preview must remain read-only")
+    if "actions: write" not in dispatch or "contents: write" in dispatch:
+        errors.append("Workflow dispatch may receive Actions: write only, never Contents: write")
+    if "environment:" in dispatch:
+        errors.append("Allowlisted read-only workflow dispatch must not inherit the destructive branch-delete Environment gate")
+    required_deletion_tokens = (
+        "contents: write",
+        "actions: read",
+        "issues: write",
+        "name: github-admin",
+        "independent Environment reviewer identity",
+        "req.expected_sha",
+        'branch_data.get("protected") is True',
+        "open_pr_numbers",
+        "git/refs/heads/",
+        "ref still exists after deletion",
+    )
+    if not deletion or not all(token in deletion for token in required_deletion_tokens):
+        errors.append("Branch deletion must keep exact-SHA, protection, open-PR, independent-approval, and read-back guards")
+
+    try:
+        policy = json.loads(policy_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        errors.append("Repository-operations policy must be valid JSON")
+        return
+    workflows = policy.get("workflows")
+    expected_path = ".github/workflows/agent-tooling.yml"
+    spec = workflows.get(expected_path) if isinstance(workflows, dict) else None
+    if policy.get("schema_version") != 1 or not isinstance(spec, dict):
+        errors.append("Repository-operations policy must be schema version 1 and allowlist agent-tooling.yml")
+    else:
+        if set(workflows) != {expected_path}:
+            errors.append("Only agent-tooling.yml may be allowlisted for workflow dispatch")
+        if spec.get("ref") != "default_branch" or spec.get("request_id_input") != "gateway_request_id":
+            errors.append("Workflow dispatch must use the protected default branch and executor-owned request ID")
+        inputs = spec.get("inputs")
+        rule = inputs.get("gateway_request_id") if isinstance(inputs, dict) else None
+        if not isinstance(rule, dict) or rule.get("required") is not True:
+            errors.append("The allowlisted workflow must require its executor-owned request ID input")
+    if (policy.get("branch_deletion") or {}).get("enabled") is not True:
+        errors.append("Branch deletion must remain explicitly policy-gated")
+
+    tooling = agent_tooling.read_text(encoding="utf-8")
+    if "run-name: Agent tooling request \${{ inputs.gateway_request_id }}" not in tooling:
+        errors.append("Allowlisted agent-tooling workflow must expose the request ID in run-name")
+    if not re.search(r"(?ms)^  workflow_dispatch:\n    inputs:\n      gateway_request_id:", tooling):
+        errors.append("Allowlisted agent-tooling workflow must declare the request ID dispatch input")
+
+
 def _validate_contents_write_grants(errors: list[str]) -> None:
     write_grants = []
     for workflow in sorted(WORKFLOWS.glob("*.yml")):
@@ -173,6 +236,7 @@ def _validate_contents_write_grants(errors: list[str]) -> None:
         ("branch-cleanup.yml", 6),
         ("generate-evidence.yml", 6),
         ("publish.yml", 6),
+        ("repository-operations.yml", 6),
     ]
     if write_grants != expected:
         errors.append(
@@ -192,6 +256,7 @@ def _validate_workflow_permissions(errors: list[str]) -> None:
 
     _validate_evidence_permissions(errors)
     _validate_github_release_permissions(errors)
+    _validate_repository_operations_permissions(errors)
     _validate_contents_write_grants(errors)
 
 
