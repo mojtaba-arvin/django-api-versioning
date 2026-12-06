@@ -15,11 +15,17 @@ class ReleasePreflightError(RuntimeError):
 
 
 def _version_key(value: str) -> tuple[int, int, int]:
-    if not re.fullmatch(r"(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)", value):
+    pattern = (
+        r"(?:0|[1-9][0-9]*)\."
+        r"(?:0|[1-9][0-9]*)\."
+        r"(?:0|[1-9][0-9]*)"
+    )
+    if not re.fullmatch(pattern, value):
         raise ReleasePreflightError(
             f"Expected a stable X.Y.Z release version, got {value!r}."
         )
-    return tuple(int(part) for part in value.split("."))  # type: ignore[return-value]
+    parts = tuple(int(part) for part in value.split("."))
+    return parts[0], parts[1], parts[2]
 
 
 def validate_release_candidate(
@@ -50,7 +56,10 @@ def validate_release_candidate(
 def fetch_pypi_state() -> tuple[str, dict[str, object]]:
     request = Request(
         "https://pypi.org/pypi/django-api-versioning/json",
-        headers={"Accept": "application/json", "User-Agent": "django-api-versioning-release-preflight"},
+        headers={
+            "Accept": "application/json",
+            "User-Agent": "django-api-versioning-release-preflight",
+        },
     )
     try:
         with urlopen(request, timeout=15) as response:
