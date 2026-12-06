@@ -48,14 +48,18 @@ def _validate_artifacts(artifacts: object) -> None:
         filename = artifact.get("filename")
         digest = artifact.get("sha256")
         if kind not in {"wheel", "sdist"} or kind in kinds:
-            raise VerificationError("Manifest must contain one unique wheel and one unique sdist.")
+            raise VerificationError(
+                "Manifest must contain one unique wheel and one unique sdist."
+            )
         if (
             not isinstance(filename, str)
             or not filename
             or filename in filenames
             or Path(filename).name != filename
         ):
-            raise VerificationError("Artifact filenames must be safe, non-empty, and unique.")
+            raise VerificationError(
+                "Artifact filenames must be safe, non-empty, and unique."
+            )
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise VerificationError(f"Artifact {filename} has an invalid SHA-256.")
         if kind == "wheel" and not filename.endswith(".whl"):
@@ -72,27 +76,39 @@ def _validate_smoke_record(smoke: object) -> None:
     if not isinstance(smoke, dict) or not isinstance(smoke.get("django_version"), str):
         raise VerificationError("Manifest is missing the clean-install Django version.")
     if smoke.get("drf_absent") is not True:
-        raise VerificationError("Manifest must require DRF to remain absent in the smoke environment.")
+        raise VerificationError(
+            "Manifest must require DRF to remain absent in the smoke environment."
+        )
 
 
 def _validate_release_record(release: object) -> None:
     if not isinstance(release, dict) or not isinstance(release.get("id"), int):
         raise VerificationError("Manifest is missing the GitHub Release identity.")
     if not isinstance(release.get("published_at"), str) or not release["published_at"]:
-        raise VerificationError("Manifest is missing the GitHub Release publication timestamp.")
+        raise VerificationError(
+            "Manifest is missing the GitHub Release publication timestamp."
+        )
 
 
 def _validate_workflow_record(run: object) -> None:
     if not isinstance(run, dict) or not isinstance(run.get("id"), int):
-        raise VerificationError("Manifest is missing the publication workflow run identity.")
+        raise VerificationError(
+            "Manifest is missing the publication workflow run identity."
+        )
     if not isinstance(run.get("workflow_id"), int) or run.get("event") != "push":
-        raise VerificationError("Manifest is missing the publication workflow identity.")
+        raise VerificationError(
+            "Manifest is missing the publication workflow identity."
+        )
     if run.get("status") != "completed" or run.get("conclusion") != "success":
-        raise VerificationError("Manifest must record a successful completed publication run.")
+        raise VerificationError(
+            "Manifest must record a successful completed publication run."
+        )
     if not isinstance(run.get("head_branch"), str) or not isinstance(
         run.get("head_sha"), str
     ):
-        raise VerificationError("Manifest is missing the publication workflow source identity.")
+        raise VerificationError(
+            "Manifest is missing the publication workflow source identity."
+        )
 
 
 def validate_manifest(manifest: object) -> dict:
@@ -116,9 +132,13 @@ def validate_manifest(manifest: object) -> dict:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+!-]*", manifest["version"]):
         raise VerificationError("Manifest version contains unsafe characters.")
     if not re.fullmatch(r"[0-9a-f]{40}", manifest["source_commit"]):
-        raise VerificationError("Manifest source_commit must be a full lowercase Git SHA.")
+        raise VerificationError(
+            "Manifest source_commit must be a full lowercase Git SHA."
+        )
     if not re.fullmatch(r"[0-9a-f]{40}", manifest["tag_object_sha"]):
-        raise VerificationError("Manifest tag_object_sha must be a full lowercase Git SHA.")
+        raise VerificationError(
+            "Manifest tag_object_sha must be a full lowercase Git SHA."
+        )
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", manifest["repository"]):
         raise VerificationError("Manifest repository must be owner/name.")
     _validate_artifacts(manifest.get("artifacts"))
@@ -142,24 +162,32 @@ def validate_pypi_payload(manifest: dict, payload: object) -> dict[str, str]:
         raise VerificationError("PyPI returned a malformed JSON document.")
     info = payload.get("info")
     if not isinstance(info, dict) or info.get("version") != manifest["version"]:
-        raise VerificationError("PyPI version metadata does not match the release manifest.")
+        raise VerificationError(
+            "PyPI version metadata does not match the release manifest."
+        )
     if _normalized_name(str(info.get("name", ""))) != _normalized_name(
         manifest["package"]
     ):
-        raise VerificationError("PyPI project name does not match the release manifest.")
+        raise VerificationError(
+            "PyPI project name does not match the release manifest."
+        )
     urls = payload.get("urls")
     if not isinstance(urls, list):
         raise VerificationError("PyPI response is missing its distribution file list.")
     expected = {item["filename"]: item for item in manifest["artifacts"]}
     if len(urls) != len(expected):
-        raise VerificationError("PyPI distribution file count differs from the release manifest.")
+        raise VerificationError(
+            "PyPI distribution file count differs from the release manifest."
+        )
     found = {}
     for item in urls:
         if not isinstance(item, dict):
             raise VerificationError("PyPI returned a malformed distribution record.")
         filename = item.get("filename")
         if filename not in expected or filename in found:
-            raise VerificationError(f"Unexpected or duplicate PyPI distribution: {filename!r}.")
+            raise VerificationError(
+                f"Unexpected or duplicate PyPI distribution: {filename!r}."
+            )
         artifact = expected[filename]
         expected_type = "bdist_wheel" if artifact["kind"] == "wheel" else "sdist"
         if item.get("packagetype") != expected_type:
@@ -188,7 +216,9 @@ def validate_github_release(manifest: dict, release: object) -> None:
     if release.get("draft") is not False or release.get("prerelease") is not False:
         raise VerificationError("GitHub Release is still a draft or prerelease.")
     if release.get("published_at") != expected.get("published_at"):
-        raise VerificationError("GitHub Release publication timestamp does not match the manifest.")
+        raise VerificationError(
+            "GitHub Release publication timestamp does not match the manifest."
+        )
 
 
 def validate_tag(manifest: dict, ref: object, tag_object: object) -> None:
@@ -199,18 +229,26 @@ def validate_tag(manifest: dict, ref: object, tag_object: object) -> None:
     if ref["object"].get("sha") != manifest["tag_object_sha"]:
         raise VerificationError("Annotated tag object SHA does not match the manifest.")
     if not isinstance(tag_object, dict) or tag_object.get("tag") != manifest["tag"]:
-        raise VerificationError("Annotated tag object name does not match the manifest.")
+        raise VerificationError(
+            "Annotated tag object name does not match the manifest."
+        )
     target = tag_object.get("object")
     if not isinstance(target, dict) or target.get("type") != "commit":
-        raise VerificationError("Annotated release tag does not point directly to a commit.")
+        raise VerificationError(
+            "Annotated release tag does not point directly to a commit."
+        )
     if target.get("sha") != manifest["source_commit"]:
-        raise VerificationError("Release tag target commit does not match the manifest.")
+        raise VerificationError(
+            "Release tag target commit does not match the manifest."
+        )
 
 
 def validate_workflow_run(manifest: dict, run: object) -> None:
     expected = manifest["publish_workflow_run"]
     if not isinstance(run, dict):
-        raise VerificationError("Publication workflow run API returned a malformed response.")
+        raise VerificationError(
+            "Publication workflow run API returned a malformed response."
+        )
     checks = {
         "id": expected["id"],
         "workflow_id": expected.get("workflow_id"),
@@ -222,7 +260,9 @@ def validate_workflow_run(manifest: dict, run: object) -> None:
     }
     for key, value in checks.items():
         if value is not None and run.get(key) != value:
-            raise VerificationError(f"Publication workflow run {key} does not match the manifest.")
+            raise VerificationError(
+                f"Publication workflow run {key} does not match the manifest."
+            )
 
 
 def validate_distribution_metadata(
@@ -237,7 +277,9 @@ def validate_distribution_metadata(
                     if name.endswith(".dist-info/METADATA")
                 ]
                 if len(names) != 1:
-                    raise VerificationError("Wheel must contain exactly one dist-info/METADATA file.")
+                    raise VerificationError(
+                        "Wheel must contain exactly one dist-info/METADATA file."
+                    )
                 metadata_bytes = archive.read(names[0])
         elif kind == "sdist":
             with tarfile.open(path, mode="r:gz") as archive:
@@ -246,7 +288,9 @@ def validate_distribution_metadata(
                     if member.isfile() and PurePosixPath(member.name).name == "PKG-INFO"
                 ]
                 if len(members) != 1:
-                    raise VerificationError("Sdist must contain exactly one PKG-INFO file.")
+                    raise VerificationError(
+                        "Sdist must contain exactly one PKG-INFO file."
+                    )
                 stream = archive.extractfile(members[0])
                 if stream is None:
                     raise VerificationError("Could not read PKG-INFO from the sdist.")
@@ -258,7 +302,9 @@ def validate_distribution_metadata(
 
     metadata = email.message_from_bytes(metadata_bytes)
     if _normalized_name(metadata.get("Name", "")) != _normalized_name(package):
-        raise VerificationError(f"{kind} metadata package name does not match the manifest.")
+        raise VerificationError(
+            f"{kind} metadata package name does not match the manifest."
+        )
     if metadata.get("Version") != version:
         raise VerificationError(f"{kind} metadata version does not match the manifest.")
 
@@ -300,7 +346,9 @@ def _download_artifact(url: str, destination: Path, expected_sha256: str) -> Non
         with urlopen(request, timeout=60) as response:
             content = response.read(_MAX_ARTIFACT_BYTES + 1)
     except (OSError, URLError, TimeoutError) as exc:
-        raise VerificationError(f"Could not download published artifact: {exc}") from exc
+        raise VerificationError(
+            f"Could not download published artifact: {exc}"
+        ) from exc
     if len(content) > _MAX_ARTIFACT_BYTES:
         raise VerificationError("Published artifact exceeds the configured size limit.")
     actual = hashlib.sha256(content).hexdigest()
@@ -317,7 +365,9 @@ def verify_release(manifest_path: Path, output_dir: Path) -> dict[str, str]:
         raw_manifest = manifest_path.read_text(encoding="utf-8")
         manifest = validate_manifest(json.loads(raw_manifest))
     except (OSError, json.JSONDecodeError) as exc:
-        raise VerificationError(f"Could not read release manifest {manifest_path}: {exc}") from exc
+        raise VerificationError(
+            f"Could not read release manifest {manifest_path}: {exc}"
+        ) from exc
 
     repository = manifest["repository"]
     package = manifest["package"]
