@@ -1,0 +1,357 @@
+# Opt-in template. Install only after configuring the protected github-admin Environment.
+# Dispatch inputs and branch deletion are separate jobs with operation-specific GITHUB_TOKEN permissions.
+name: Agent repository operations
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-operations-${{ github.repository }}-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    name: Validate and preview repository operation
+    if: >-
+      github.event.issue.pull_request == null &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (
+        (github.event_name == 'issues' && github.event.action == 'opened') ||
+        (github.event_name == 'issue_comment' && github.event.action == 'created')
+      ) &&
+      (
+        contains(github.event.comment.body || github.event.issue.body, 'agent-workflow-dispatch:v1') ||
+        contains(github.event.comment.body || github.event.issue.body, 'agent-branch-delete:v1')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      operation: ${{ steps.preview.outputs.operation }}
+      request_id: ${{ steps.preview.outputs.request_id }}
+      digest: ${{ steps.preview.outputs.digest }}
+      request_b64: ${{ steps.preview.outputs.request_b64 }}
+      workflow_b64: ${{ steps.preview.outputs.workflow_b64 }}
+      inputs_b64: ${{ steps.preview.outputs.inputs_b64 }}
+      branch: ${{ steps.preview.outputs.branch }}
+      expected_sha: ${{ steps.preview.outputs.expected_sha }}
+      default_branch_head: ${{ steps.preview.outputs.default_branch_head }}
+    steps:
+      - name: Check out protected policy and source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build a read-only, state-bound preview
+        id: preview
+        env:
+          REQUEST_BODY_JSON: ${{ toJSON(github.event.comment.body || github.event.issue.body) }}
+          ACTOR_ID: ${{ github.actor_id }}
+          EVENT_ID: ${{ github.event.comment.id || github.event.issue.id }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import base64, json, os, subprocess
+          from pathlib import Path
+          from gateway.repository_ops import (
+              DISPATCH_MARKER, DELETE_MARKER, parse_workflow_dispatch_request,
+              parse_branch_delete_request, operation_preview_digest,
+          )
+          from gateway.task import TaskError
+
+          body=json.loads(os.environ["REQUEST_BODY_JSON"])
+          policy=json.loads(Path(".github/repository-operations-policy.json").read_text(encoding="utf-8"))
+          agent_policy=json.loads(Path(".github/agent-policy.json").read_text(encoding="utf-8"))
+          if type(int(os.environ["ACTOR_ID"])) is not int or int(os.environ["ACTOR_ID"]) not in agent_policy.get("trusted_actor_ids", []):
+              raise SystemExit("request actor is not trusted by protected agent policy")
+          if policy.get("schema_version") != 1:
+              raise SystemExit("unsupported repository operations policy")
+          repo=os.environ["GITHUB_REPOSITORY"]
+          default_branch=os.environ["DEFAULT_BRANCH"]
+          default_head=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          event_id=os.environ["EVENT_ID"]
+          actor_id=int(os.environ["ACTOR_ID"])
+          policy_sha=subprocess.check_output(["git","rev-parse","HEAD:.github/repository-operations-policy.json"],text=True).strip()
+
+          if body.startswith(DISPATCH_MARKER + "\n"):
+              req=parse_workflow_dispatch_request(body,policy)
+              comment_pages=json.loads(subprocess.check_output(["gh","api","--paginate","--slurp","repos/{}/issues/{}/comments?per_page=100".format(repo,os.environ["ISSUE_NUMBER"])],text=True))
+              comments=[comment for page in comment_pages for comment in page]
+              if any("gateway-operation-audit:v1 request_id="+req.request_id in (comment.get("body") or "") for comment in comments):
+                  raise SystemExit("operation request ID was already used")
+              workflow_path=req.workflow
+              workflow_text=Path(workflow_path).read_text(encoding="utf-8")
+              if "workflow_dispatch:" not in workflow_text:
+                  raise SystemExit("allowlisted workflow does not declare workflow_dispatch")
+              if "run-name:" not in workflow_text or f"inputs.{req.request_id_input}" not in workflow_text:
+                  raise SystemExit("allowlisted workflow must expose the request ID in run-name for exact run correlation")
+              before={"workflow_blob":subprocess.check_output(["git","rev-parse",f"HEAD:{workflow_path}"],text=True).strip()}
+              data={"workflow":workflow_path,"ref":default_branch,"inputs":req.inputs}
+              result=operation_preview_digest(repository=repo,default_branch=default_branch,default_branch_head=default_head,
+                  operation="workflow.dispatch",request_id=req.request_id,event_id=event_id,actor_id=actor_id,
+                  policy_sha=policy_sha,operation_data=data,before_state=before)
+              outputs={"operation":"workflow.dispatch","request_id":req.request_id,"workflow_b64":base64.b64encode(workflow_path.encode()).decode(),
+                       "inputs_b64":base64.b64encode(json.dumps(req.inputs,sort_keys=True).encode()).decode()}
+          elif body.startswith(DELETE_MARKER + "\n"):
+              req=parse_branch_delete_request(body)
+              comment_pages=json.loads(subprocess.check_output(["gh","api","--paginate","--slurp","repos/{}/issues/{}/comments?per_page=100".format(repo,os.environ["ISSUE_NUMBER"])],text=True))
+              comments=[comment for page in comment_pages for comment in page]
+              if any("gateway-operation-audit:v1 request_id="+req.request_id in (comment.get("body") or "") for comment in comments):
+                  raise SystemExit("operation request ID was already used")
+              if policy.get("branch_deletion",{}).get("enabled") is not True:
+                  raise SystemExit("branch deletion is not enabled by protected repository policy")
+              if req.branch == default_branch:
+                  raise SystemExit("default branch cannot be deleted")
+              import urllib.parse
+              encoded=urllib.parse.quote(req.branch,safe="")
+              branch=subprocess.check_output(["gh","api",f"repos/{repo}/branches/{encoded}"],text=True)
+              branch_data=json.loads(branch)
+              pages=json.loads(subprocess.check_output(["gh","api","--paginate","--slurp",f"repos/{repo}/pulls?state=open&per_page=100"],text=True))
+              pulls=[p for page in pages for p in page]
+              references=[p["number"] for p in pulls if p.get("head",{}).get("ref")==req.branch or p.get("base",{}).get("ref")==req.branch]
+              before={"head_sha":branch_data["commit"]["sha"],"protected":branch_data.get("protected") is True,"open_pr_numbers":references}
+              if before["head_sha"] != req.expected_sha:
+                  raise SystemExit("branch HEAD differs from expected_sha")
+              if before["protected"]:
+                  raise SystemExit("protected branch cannot be deleted")
+              if references:
+                  raise SystemExit("branch is referenced by an open pull request")
+              data={"branch":req.branch,"expected_sha":req.expected_sha}
+              result=operation_preview_digest(repository=repo,default_branch=default_branch,default_branch_head=default_head,
+                  operation="branch.delete",request_id=req.request_id,event_id=event_id,actor_id=actor_id,
+                  policy_sha=policy_sha,operation_data=data,before_state=before)
+              outputs={"operation":"branch.delete","request_id":req.request_id,"branch":req.branch,"expected_sha":req.expected_sha}
+          else:
+              raise SystemExit("unsupported repository operation marker")
+
+          outputs["digest"]=result["digest"]
+          outputs["request_b64"]=base64.b64encode(body.encode("utf-8")).decode()
+          outputs["default_branch_head"]=default_head
+          with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as out:
+              for key,value in outputs.items():
+                  out.write(f"{key}={value}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf-8") as summary:
+              summary.write("# Repository operation preview\n\n")
+              summary.write(f"Operation: {outputs['operation']}\n\nRequest: {outputs['request_id']}\n\n")
+              summary.write(f"Target: {repo}\n\nDefault-branch SHA: {default_head}\n\nDigest: {result['digest']}\n\n")
+              summary.write("Apply is blocked until the protected github-admin Environment approves this exact run.\n")
+          PY
+
+  dispatch:
+    name: Dispatch one allowlisted workflow
+    needs: preview
+    if: needs.preview.outputs.operation == 'workflow.dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: write
+    steps:
+      - name: Revalidate request and dispatch exact workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          EVENT_ID: ${{ github.event.comment.id || github.event.issue.id }}
+          EVENT_TYPE: ${{ github.event_name }}
+          ACTOR_ID: ${{ github.actor_id }}
+          REQUEST_ID: ${{ needs.preview.outputs.request_id }}
+          EXPECTED_DIGEST: ${{ needs.preview.outputs.digest }}
+          REQUEST_B64: ${{ needs.preview.outputs.request_b64 }}
+          WORKFLOW_B64: ${{ needs.preview.outputs.workflow_b64 }}
+          INPUTS_B64: ${{ needs.preview.outputs.inputs_b64 }}
+          DEFAULT_BRANCH_HEAD: ${{ needs.preview.outputs.default_branch_head }}
+        run: |
+          set -euo pipefail
+          git clone --quiet --filter=blob:none --no-checkout "https://github.com/$GITHUB_REPOSITORY.git" source
+          cd source
+          git checkout --quiet "$GITHUB_SHA"
+          python - <<'PY'
+          import base64, json, os, subprocess, urllib.parse
+          from pathlib import Path
+          from gateway.repository_ops import parse_workflow_dispatch_request, operation_preview_digest
+          body=base64.b64decode(os.environ["REQUEST_B64"]).decode()
+          if os.environ["EVENT_TYPE"] == "issues":
+              event=json.loads(subprocess.check_output(["gh","api",f"repos/{os.environ['GITHUB_REPOSITORY']}/issues/{os.environ['ISSUE_NUMBER']}"],text=True))
+              if event.get("pull_request") or str(event["id"]) != os.environ["EVENT_ID"] or event["state"] != "open":
+                  raise SystemExit("source issue identity/state changed")
+              live_body=event.get("body") or ""
+          else:
+              event=json.loads(subprocess.check_output(["gh","api",f"repos/{os.environ['GITHUB_REPOSITORY']}/issues/comments/{os.environ['EVENT_ID']}"],text=True))
+              if str(event["user"]["id"]) != os.environ["ACTOR_ID"] or not event["issue_url"].endswith("/issues/"+os.environ["ISSUE_NUMBER"]):
+                  raise SystemExit("source comment identity changed")
+              live_body=event.get("body") or ""
+          if live_body != body:
+              raise SystemExit("request body changed after preview")
+          agent_policy=json.loads(Path(".github/agent-policy.json").read_text())
+          if int(os.environ["ACTOR_ID"]) not in agent_policy.get("trusted_actor_ids",[]):
+              raise SystemExit("request actor is no longer trusted")
+          policy=json.loads(Path(".github/repository-operations-policy.json").read_text())
+          req=parse_workflow_dispatch_request(body,policy)
+          workflow=req.workflow
+          # Resolve default branch from the repository API, not from caller input.
+          repo=json.loads(subprocess.check_output(["gh","api",f"repos/{os.environ['GITHUB_REPOSITORY']}"],text=True))
+          default_branch=repo["default_branch"]
+          current_default=subprocess.check_output(["gh","api",f"repos/{os.environ['GITHUB_REPOSITORY']}/commits/{default_branch}","--jq",".sha"],text=True).strip()
+          if current_default != os.environ["DEFAULT_BRANCH_HEAD"]:
+              raise SystemExit("default branch moved after preview; submit a new request")
+          policy_sha=subprocess.check_output(["git","rev-parse","HEAD:.github/repository-operations-policy.json"],text=True).strip()
+          workflow_blob=subprocess.check_output(["git","rev-parse",f"HEAD:{workflow}"],text=True).strip()
+          before={"workflow_blob":workflow_blob}
+          data={"workflow":workflow,"ref":default_branch,"inputs":req.inputs}
+          result=operation_preview_digest(repository=os.environ["GITHUB_REPOSITORY"],default_branch=default_branch,
+              default_branch_head=current_default,operation="workflow.dispatch",request_id=req.request_id,
+              event_id=os.environ["EVENT_ID"],actor_id=int(os.environ["ACTOR_ID"]),policy_sha=policy_sha,
+              operation_data=data,before_state=before)
+          if result["digest"] != os.environ["EXPECTED_DIGEST"]:
+              raise SystemExit("dispatch digest changed after approval")
+          payload={"ref":default_branch,"inputs":req.inputs}
+          Path("dispatch.json").write_text(json.dumps(payload),encoding="utf-8")
+          workflow_id=urllib.parse.quote(workflow,safe="")
+          from datetime import datetime, timezone
+          started=datetime.now(timezone.utc).isoformat()
+          subprocess.run(["gh","api","--method","POST",f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/{workflow_id}/dispatches","--input","dispatch.json"],check=True)
+          matched=None
+          for attempt in range(30):
+              listing=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/actions/runs?event=workflow_dispatch&branch={default_branch}&per_page=100"],text=True))
+              matched=next((run for run in listing.get("workflow_runs",[]) if run.get("path")==workflow and req.request_id in (run.get("display_title") or "") and run.get("created_at","") >= started),None)
+              if matched:
+                  break
+              import time
+              time.sleep(2)
+          if not matched:
+              raise SystemExit("dispatch was accepted but no exact request-correlated workflow run was read back")
+          audit="gateway-operation-audit:v1 request_id={} operation=workflow.dispatch status=run_created run_id={} workflow={} ref={}. Run completion is not implied.".format(req.request_id,matched["id"],workflow,default_branch)
+          subprocess.run(["gh","api","--method","POST","repos/{}/issues/{}/comments".format(os.environ["GITHUB_REPOSITORY"],os.environ["ISSUE_NUMBER"]),"-f","body="+audit],check=True)
+          print("Dispatch accepted. Workflow completion is not implied.")
+          PY
+
+  delete-branch:
+    name: Delete one exact unprotected branch
+    needs: preview
+    if: needs.preview.outputs.operation == 'branch.delete'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: branch-delete-${{ github.repository }}-${{ needs.preview.outputs.branch }}
+      cancel-in-progress: false
+    environment:
+      name: github-admin
+      url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    permissions:
+      actions: read
+      contents: write
+      issues: write
+    steps:
+      - name: Verify independent github-admin Environment approval controls
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTER_ID: ${{ github.actor_id }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/environments/github-admin" > environment.json
+          python - <<'PY'
+          import json, os, subprocess
+          env=json.load(open("environment.json",encoding="utf-8"))
+          rules=env.get("protection_rules") or []
+          required=[rule for rule in rules if rule.get("type")=="required_reviewers"]
+          if not required or not any(rule.get("prevent_self_review") is True for rule in required):
+              raise SystemExit("github-admin requires reviewers and Prevent self-review")
+          reviewers={item.get("reviewer",{}).get("id") for rule in required for item in rule.get("reviewers") or []}
+          reviewers={value for value in reviewers if isinstance(value,int)}
+          if not reviewers or int(os.environ["REQUESTER_ID"]) in reviewers:
+              raise SystemExit("branch deletion requires an independent Environment reviewer identity")
+          policy=env.get("deployment_branch_policy") or {}
+          if policy.get("protected_branches") or not policy.get("custom_branch_policies"):
+              raise SystemExit("github-admin must restrict deployments to the protected default branch")
+          raw=subprocess.check_output(["gh","api",f"repos/{os.environ['GITHUB_REPOSITORY']}/environments/github-admin/deployment-branch-policies"],text=True)
+          branches=json.loads(raw).get("branch_policies",[])
+          if len(branches)!=1 or branches[0].get("name")!=os.environ["DEFAULT_BRANCH"]:
+              raise SystemExit("github-admin must allow only the protected default branch")
+          PY
+
+      - name: Revalidate exact branch state and delete one ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          EVENT_ID: ${{ github.event.comment.id || github.event.issue.id }}
+          EVENT_TYPE: ${{ github.event_name }}
+          ACTOR_ID: ${{ github.actor_id }}
+          REQUEST_ID: ${{ needs.preview.outputs.request_id }}
+          EXPECTED_DIGEST: ${{ needs.preview.outputs.digest }}
+          REQUEST_B64: ${{ needs.preview.outputs.request_b64 }}
+          BRANCH: ${{ needs.preview.outputs.branch }}
+          EXPECTED_SHA: ${{ needs.preview.outputs.expected_sha }}
+          DEFAULT_BRANCH_HEAD: ${{ needs.preview.outputs.default_branch_head }}
+        run: |
+          set -euo pipefail
+          git clone --quiet --filter=blob:none --no-checkout "https://github.com/$GITHUB_REPOSITORY.git" source
+          cd source
+          git checkout --quiet "$GITHUB_SHA"
+          python - <<'PY'
+          import base64, json, os, subprocess, urllib.parse
+          from pathlib import Path
+          from gateway.repository_ops import parse_branch_delete_request, operation_preview_digest
+          body=base64.b64decode(os.environ["REQUEST_B64"]).decode()
+          if os.environ["EVENT_TYPE"] == "issues":
+              event=json.loads(subprocess.check_output(["gh","api",f"repos/{os.environ['GITHUB_REPOSITORY']}/issues/{os.environ['ISSUE_NUMBER']}"],text=True))
+              if event.get("pull_request") or str(event["id"]) != os.environ["EVENT_ID"] or event["state"] != "open":
+                  raise SystemExit("source issue identity/state changed")
+              live_body=event.get("body") or ""
+          else:
+              event=json.loads(subprocess.check_output(["gh","api",f"repos/{os.environ['GITHUB_REPOSITORY']}/issues/comments/{os.environ['EVENT_ID']}"],text=True))
+              if str(event["user"]["id"]) != os.environ["ACTOR_ID"] or not event["issue_url"].endswith("/issues/"+os.environ["ISSUE_NUMBER"]):
+                  raise SystemExit("source comment identity changed")
+              live_body=event.get("body") or ""
+          if live_body != body:
+              raise SystemExit("request body changed after preview")
+          agent_policy=json.loads(Path(".github/agent-policy.json").read_text())
+          if int(os.environ["ACTOR_ID"]) not in agent_policy.get("trusted_actor_ids",[]):
+              raise SystemExit("request actor is no longer trusted")
+          req=parse_branch_delete_request(body)
+          repo=json.loads(subprocess.check_output(["gh","api",f"repos/{os.environ['GITHUB_REPOSITORY']}"],text=True))
+          default_branch=repo["default_branch"]
+          if req.branch == default_branch:
+              raise SystemExit("default branch cannot be deleted")
+          current_default=subprocess.check_output(["gh","api",f"repos/{os.environ['GITHUB_REPOSITORY']}/commits/{default_branch}","--jq",".sha"],text=True).strip()
+          if current_default != os.environ["DEFAULT_BRANCH_HEAD"]:
+              raise SystemExit("default branch moved after preview")
+          policy_sha=subprocess.check_output(["git","rev-parse","HEAD:.github/repository-operations-policy.json"],text=True).strip()
+          import urllib.parse
+          encoded=urllib.parse.quote(req.branch,safe="")
+          branch_data=json.loads(subprocess.check_output(["gh","api",f"repos/{os.environ['GITHUB_REPOSITORY']}/branches/{encoded}"],text=True))
+          pages=json.loads(subprocess.check_output(["gh","api","--paginate","--slurp",f"repos/{os.environ['GITHUB_REPOSITORY']}/pulls?state=open&per_page=100"],text=True))
+          pulls=[p for page in pages for p in page]
+          references=[p["number"] for p in pulls if p.get("head",{}).get("ref")==req.branch or p.get("base",{}).get("ref")==req.branch]
+          before={"head_sha":branch_data["commit"]["sha"],"protected":branch_data.get("protected") is True,"open_pr_numbers":references}
+          if before["head_sha"] != req.expected_sha or before["protected"] or references:
+              raise SystemExit("branch SHA/protection/open-PR state changed; refusing deletion")
+          data={"branch":req.branch,"expected_sha":req.expected_sha}
+          result=operation_preview_digest(repository=os.environ["GITHUB_REPOSITORY"],default_branch=default_branch,
+              default_branch_head=current_default,operation="branch.delete",request_id=req.request_id,
+              event_id=os.environ["EVENT_ID"],actor_id=int(os.environ["ACTOR_ID"]),policy_sha=policy_sha,
+              operation_data=data,before_state=before)
+          if result["digest"] != os.environ["EXPECTED_DIGEST"]:
+              raise SystemExit("branch-delete digest changed after approval")
+          subprocess.run(["gh","api","--method","DELETE",f"repos/{os.environ['GITHUB_REPOSITORY']}/git/refs/heads/{encoded}"],check=True)
+          check=subprocess.run(["gh","api",f"repos/{os.environ['GITHUB_REPOSITORY']}/git/ref/heads/{encoded}"],capture_output=True,text=True)
+          if check.returncode == 0:
+              raise SystemExit("branch ref still exists after deletion")
+          audit="gateway-operation-audit:v1 request_id={} operation=branch.delete status=verified branch={} expected_sha={}; ref absence confirmed.".format(req.request_id,req.branch,req.expected_sha)
+          subprocess.run(["gh","api","--method","POST","repos/{}/issues/{}/comments".format(os.environ["GITHUB_REPOSITORY"],os.environ["ISSUE_NUMBER"]),"-f","body="+audit],check=True)
+          print(f"Deleted exact branch {req.branch} at expected SHA {req.expected_sha}; read-back confirms absence.")
+          PY
