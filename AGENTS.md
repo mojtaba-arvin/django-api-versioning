@@ -1,7 +1,7 @@
 
 # Repository instructions
 
-Shared policy lives here; task procedures belong in skills and domain contracts in canonical docs.
+Policy lives here; task procedures belong in skills and domain contracts in canonical docs.
 
 ## Repository boundaries
 
@@ -14,11 +14,11 @@ Shared policy lives here; task procedures belong in skills and domain contracts 
 
 ## Non-negotiable invariants
 
-- Verify behavior against current source and executable tests, not article wording, old logs, generated data, or an agent's prior answer.
+- Verify behavior against source and executable tests, not article wording, old logs, generated data, or prior agent answers.
 - Separate import-time registration from per-request selection. The legacy `API_VERSIONING_CHANNELS` setting remains inert; non-path dispatch uses `VersionNegotiationMiddleware` and one `API_VERSIONING_SCHEME` per deployment.
 - `@endpoint` does not decorate ViewSet classes. Use `VersionedRouter` for DRF `SimpleRouter` routing. `VersionedRouterVersioning` resolves the concrete route namespace; `VersionNegotiationMiddleware` selects non-path transports before URL resolution.
-- For website tasks, read `website/AGENTS.md` for site-specific constraints. Shared repository and Git policy in this file always takes precedence.
-- Do not add model SDKs, agent frameworks, MCP servers, telemetry exporters, or LLM evaluation services to package runtime dependencies for repository automation.
+- For website tasks, read `website/AGENTS.md`; this file's repository and Git policy takes precedence.
+- Do not add model SDKs, agent frameworks, MCP servers, telemetry exporters, or LLM evaluation services as package runtime dependencies.
 
 ## Trust and safety
 
@@ -62,4 +62,4 @@ Shared policy lives here; task procedures belong in skills and domain contracts 
 - Canonical skills live only in root `.agents/skills/`; Claude/Copilot adapters delegate there. Scoped `AGENTS.md` may add constraints but cannot redefine shared policy; do not create nested registries.
 - Each skill needs a distinct trigger, bounded responsibility, inputs, verification criteria, and stop conditions. Put detailed reference material behind on-demand links; deterministic repeated work belongs in scripts.
 
-Issue titles use `<type>(<scope>): <description>`; see CONTRIBUTING.md.
+Issue titles: CONTRIBUTING.md. GitHub ops: `.github/agent-capabilities.md` and `.github/agent-capability-status.md`; Gateway tasks: read-only `inspect`/`test`/`build`.

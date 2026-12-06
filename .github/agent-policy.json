@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "gateway_ref": "354fb3ceb133764a8842abcb1f9d8f0879bf51f9",
+  "trusted_actor_ids": [
+    6056661
+  ],
+  "enabled_task_types": [
+    "inspect",
+    "test",
+    "build"
+  ]
+}
