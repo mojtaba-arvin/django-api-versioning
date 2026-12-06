@@ -11,8 +11,8 @@ from scripts.verify_pypi_release import (
     VerificationError,
     validate_distribution_metadata,
     validate_github_release,
-    validate_pypi_payload,
     validate_manifest,
+    validate_pypi_payload,
     validate_tag,
     validate_workflow_run,
 )
@@ -67,7 +67,9 @@ def sample_pypi_payload(manifest=None):
                 "filename": item["filename"],
                 "packagetype": "bdist_wheel" if item["kind"] == "wheel" else "sdist",
                 "digests": {"sha256": item["sha256"]},
-                "url": f"https://files.pythonhosted.org/packages/example/{item['filename']}",
+                "url": (
+                    f"https://files.pythonhosted.org/packages/example/{item['filename']}"
+                ),
             }
             for item in manifest["artifacts"]
         ],
@@ -91,7 +93,9 @@ class PyPIMetadataTests(unittest.TestCase):
     def test_exact_pypi_version_files_and_digests_are_accepted(self):
         manifest = sample_manifest()
         urls = validate_pypi_payload(manifest, sample_pypi_payload(manifest))
-        self.assertEqual(set(urls), {item["filename"] for item in manifest["artifacts"]})
+        self.assertEqual(
+            set(urls), {item["filename"] for item in manifest["artifacts"]}
+        )
 
     def test_wrong_pypi_version_is_rejected(self):
         payload = sample_pypi_payload()
@@ -183,7 +187,9 @@ class DistributionMetadataTests(unittest.TestCase):
                     "django_api_versioning-1.5.0.dist-info/METADATA",
                     "Metadata-Version: 2.1\nName: django-api-versioning\nVersion: 1.5.0\n",
                 )
-            validate_distribution_metadata(path, "wheel", "django-api-versioning", "1.5.0")
+            validate_distribution_metadata(
+                path, "wheel", "django-api-versioning", "1.5.0"
+            )
 
     def test_sdist_metadata_matches_manifest(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -193,7 +199,9 @@ class DistributionMetadataTests(unittest.TestCase):
                 info = tarfile.TarInfo("django_api_versioning-1.5.0/PKG-INFO")
                 info.size = len(metadata)
                 archive.addfile(info, io.BytesIO(metadata))
-            validate_distribution_metadata(path, "sdist", "django-api-versioning", "1.5.0")
+            validate_distribution_metadata(
+                path, "sdist", "django-api-versioning", "1.5.0"
+            )
 
     def test_wrong_distribution_version_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -204,7 +212,9 @@ class DistributionMetadataTests(unittest.TestCase):
                     "Metadata-Version: 2.1\nName: django-api-versioning\nVersion: 1.4.2\n",
                 )
             with self.assertRaisesRegex(VerificationError, "version"):
-                validate_distribution_metadata(path, "wheel", "django-api-versioning", "1.5.0")
+                validate_distribution_metadata(
+                    path, "wheel", "django-api-versioning", "1.5.0"
+                )
 
 
 if __name__ == "__main__":

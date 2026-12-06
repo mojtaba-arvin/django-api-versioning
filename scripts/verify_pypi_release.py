@@ -89,14 +89,27 @@ def _validate_workflow_record(run: object) -> None:
         raise VerificationError("Manifest is missing the publication workflow identity.")
     if run.get("status") != "completed" or run.get("conclusion") != "success":
         raise VerificationError("Manifest must record a successful completed publication run.")
-    if not isinstance(run.get("head_branch"), str) or not isinstance(run.get("head_sha"), str):
+    if not isinstance(run.get("head_branch"), str) or not isinstance(
+        run.get("head_sha"), str
+    ):
         raise VerificationError("Manifest is missing the publication workflow source identity.")
 
 
 def validate_manifest(manifest: object) -> dict:
-    if not isinstance(manifest, dict) or type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1:
+    if (
+        not isinstance(manifest, dict)
+        or type(manifest.get("schema_version")) is not int
+        or manifest["schema_version"] != 1
+    ):
         raise VerificationError("Unsupported or malformed release manifest.")
-    for key in ("package", "version", "repository", "tag", "source_commit", "tag_object_sha"):
+    for key in (
+        "package",
+        "version",
+        "repository",
+        "tag",
+        "source_commit",
+        "tag_object_sha",
+    ):
         _require_manifest_text(manifest, key)
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", manifest["package"]):
         raise VerificationError("Manifest package name contains unsafe characters.")
@@ -130,7 +143,9 @@ def validate_pypi_payload(manifest: dict, payload: object) -> dict[str, str]:
     info = payload.get("info")
     if not isinstance(info, dict) or info.get("version") != manifest["version"]:
         raise VerificationError("PyPI version metadata does not match the release manifest.")
-    if _normalized_name(str(info.get("name", ""))) != _normalized_name(manifest["package"]):
+    if _normalized_name(str(info.get("name", ""))) != _normalized_name(
+        manifest["package"]
+    ):
         raise VerificationError("PyPI project name does not match the release manifest.")
     urls = payload.get("urls")
     if not isinstance(urls, list):
@@ -165,7 +180,10 @@ def validate_github_release(manifest: dict, release: object) -> None:
     expected = manifest["github_release"]
     if not isinstance(release, dict):
         raise VerificationError("GitHub Release API returned a malformed response.")
-    if release.get("id") != expected["id"] or release.get("tag_name") != manifest["tag"]:
+    if (
+        release.get("id") != expected["id"]
+        or release.get("tag_name") != manifest["tag"]
+    ):
         raise VerificationError("GitHub Release identity does not match the manifest.")
     if release.get("draft") is not False or release.get("prerelease") is not False:
         raise VerificationError("GitHub Release is still a draft or prerelease.")
@@ -207,11 +225,17 @@ def validate_workflow_run(manifest: dict, run: object) -> None:
             raise VerificationError(f"Publication workflow run {key} does not match the manifest.")
 
 
-def validate_distribution_metadata(path: Path, kind: str, package: str, version: str) -> None:
+def validate_distribution_metadata(
+    path: Path, kind: str, package: str, version: str
+) -> None:
     try:
         if kind == "wheel":
             with zipfile.ZipFile(path) as archive:
-                names = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
+                names = [
+                    name
+                    for name in archive.namelist()
+                    if name.endswith(".dist-info/METADATA")
+                ]
                 if len(names) != 1:
                     raise VerificationError("Wheel must contain exactly one dist-info/METADATA file.")
                 metadata_bytes = archive.read(names[0])
@@ -254,7 +278,13 @@ def _fetch_json(url: str, token: str | None = None) -> dict:
         if len(raw) > 2 * 1024 * 1024:
             raise VerificationError(f"JSON response is unexpectedly large: {url}")
         payload = json.loads(raw.decode("utf-8"))
-    except (OSError, URLError, TimeoutError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (
+        OSError,
+        URLError,
+        TimeoutError,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+    ) as exc:
         raise VerificationError(f"Could not retrieve {url}: {exc}") from exc
     if not isinstance(payload, dict):
         raise VerificationError(f"Expected a JSON object from {url}.")
@@ -284,7 +314,8 @@ def _download_artifact(url: str, destination: Path, expected_sha256: str) -> Non
 
 def verify_release(manifest_path: Path, output_dir: Path) -> dict[str, str]:
     try:
-        manifest = validate_manifest(json.loads(manifest_path.read_text(encoding="utf-8")))
+        raw_manifest = manifest_path.read_text(encoding="utf-8")
+        manifest = validate_manifest(json.loads(raw_manifest))
     except (OSError, json.JSONDecodeError) as exc:
         raise VerificationError(f"Could not read release manifest {manifest_path}: {exc}") from exc
 
@@ -336,7 +367,13 @@ def main() -> int:
 
     if args.github_output:
         with args.github_output.open("a", encoding="utf-8") as stream:
-            for key in ("wheel_path", "sdist_path", "source_commit", "django_version", "tag"):
+            for key in (
+                "wheel_path",
+                "sdist_path",
+                "source_commit",
+                "django_version",
+                "tag",
+            ):
                 stream.write(f"{key}={result[key]}\n")
     print(
         f"PASS PyPI {result['version']}: GitHub Release, annotated tag, publication run, "
