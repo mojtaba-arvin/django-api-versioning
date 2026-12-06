@@ -78,16 +78,16 @@ def sample_pypi_payload(manifest=None):
 
 class PyPIMetadataTests(unittest.TestCase):
     def test_well_formed_manifest_is_accepted(self):
-        self.assertEqual(validate_manifest(sample_manifest())['version'], '1.5.0')
+        self.assertEqual(validate_manifest(sample_manifest())["version"], "1.5.0")
 
     def test_manifest_rejects_unsafe_artifact_path_and_missing_drf_boundary(self):
         manifest = sample_manifest()
-        manifest['artifacts'][0]['filename'] = '../outside.whl'
-        with self.assertRaisesRegex(VerificationError, 'safe, non-empty, and unique'):
+        manifest["artifacts"][0]["filename"] = "../outside.whl"
+        with self.assertRaisesRegex(VerificationError, "safe, non-empty, and unique"):
             validate_manifest(manifest)
         manifest = sample_manifest()
-        manifest['smoke']['drf_absent'] = False
-        with self.assertRaisesRegex(VerificationError, 'DRF to remain absent'):
+        manifest["smoke"]["drf_absent"] = False
+        with self.assertRaisesRegex(VerificationError, "DRF to remain absent"):
             validate_manifest(manifest)
 
     def test_exact_pypi_version_files_and_digests_are_accepted(self):
