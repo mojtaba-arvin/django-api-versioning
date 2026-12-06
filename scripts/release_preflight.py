@@ -35,15 +35,15 @@ def validate_release_candidate(
     candidate_key = _version_key(candidate)
     latest_key = _version_key(latest)
 
-    if candidate in releases:
-        raise ReleasePreflightError(
-            f"Version {candidate} already has a PyPI release record; "
-            "refusing to offer a duplicate publication."
-        )
     if candidate_key == latest_key:
         raise ReleasePreflightError(
             f"Version {candidate} is already the latest published PyPI version; "
             "refusing to publish it again. Bump pyproject.toml and uv.lock first."
+        )
+    if candidate in releases:
+        raise ReleasePreflightError(
+            f"Version {candidate} already has a PyPI release record; "
+            "refusing to offer a duplicate publication."
         )
     if candidate_key < latest_key:
         raise ReleasePreflightError(
