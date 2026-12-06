@@ -4,7 +4,7 @@ This file records observed repository-specific availability. It does not change 
 
 ## Repository-local execution
 
-- Standard Gateway policy/workflow/scripts: proposed in PR; not active on the default branch until merged.
+- Standard Gateway policy/workflow/scripts: installed by this change; active on the protected default branch after merge.
 - Pinned Gateway revision: `354fb3ceb133764a8842abcb1f9d8f0879bf51f9` (immutable; task-v1 schema and workflow reviewed).
 - Trusted requester: GitHub actor ID `6056661`.
 - Task types: `inspect`, `test`, `build` only; read-only and secret-free.

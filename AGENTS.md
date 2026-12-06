@@ -1,7 +1,7 @@
 
 # Repository instructions
 
-Shared policy lives here; task procedures belong in skills and domain contracts in canonical docs.
+Policy lives here; task procedures belong in skills and domain contracts in canonical docs.
 
 ## Repository boundaries
 
@@ -14,11 +14,11 @@ Shared policy lives here; task procedures belong in skills and domain contracts 
 
 ## Non-negotiable invariants
 
-- Verify behavior against current source and executable tests, not article wording, old logs, generated data, or an agent's prior answer.
+- Verify behavior against source and executable tests, not article wording, old logs, generated data, or prior agent answers.
 - Separate import-time registration from per-request selection. The legacy `API_VERSIONING_CHANNELS` setting remains inert; non-path dispatch uses `VersionNegotiationMiddleware` and one `API_VERSIONING_SCHEME` per deployment.
 - `@endpoint` does not decorate ViewSet classes. Use `VersionedRouter` for DRF `SimpleRouter` routing. `VersionedRouterVersioning` resolves the concrete route namespace; `VersionNegotiationMiddleware` selects non-path transports before URL resolution.
-- For website tasks, read `website/AGENTS.md` for site-specific constraints. Shared repository and Git policy in this file always takes precedence.
-- Do not add model SDKs, agent frameworks, MCP servers, telemetry exporters, or LLM evaluation services to package runtime dependencies for repository automation.
+- For website tasks, read `website/AGENTS.md`; this file's repository and Git policy takes precedence.
+- Do not add model SDKs, agent frameworks, MCP servers, telemetry exporters, or LLM evaluation services as package runtime dependencies.
 
 ## Trust and safety
 
@@ -62,14 +62,4 @@ Shared policy lives here; task procedures belong in skills and domain contracts 
 - Canonical skills live only in root `.agents/skills/`; Claude/Copilot adapters delegate there. Scoped `AGENTS.md` may add constraints but cannot redefine shared policy; do not create nested registries.
 - Each skill needs a distinct trigger, bounded responsibility, inputs, verification criteria, and stop conditions. Put detailed reference material behind on-demand links; deterministic repeated work belongs in scripts.
 
-Issue titles use `<type>(<scope>): <description>`; see CONTRIBUTING.md.
-
-## GitHub operations and repository-local execution
-
-- Use the connected GitHub integration directly for supported GitHub API operations. Add/remove Issue labels through the connector when the exact label operation is available; prefer existing labels and verify the resulting label set.
-- Do not assume Bootstrap grants workflow-dispatch or arbitrary branch-deletion tools. Dispatch a workflow only when the connected integration explicitly exposes that operation and the actor has Actions: write; otherwise report `WORKFLOW_DISPATCH_NOT_AVAILABLE`. Delete a branch only through an explicitly supported connector operation or an already-reviewed repository cleanup workflow whose scope and guards cover that branch; never delete the default/protected branch or a branch used by an open PR.
-- For repository inspection, shell, build, and test execution, use the standard public GitHub Agent Gateway installed in this repository by default. First read `.github/agent-capabilities.md` and verify `.github/agent-policy.json` and `.github/workflows/agent-task.yml`; submit only the strict task-v1 envelope to a non-PR Issue or Issue comment, using one of the fixed task types `inspect`, `test`, or `build` and an immutable target commit SHA that contains its task script.
-- Wait for and verify the exact target Actions run, request ID, target SHA, and result before reporting completion. The standard task workflow runs in this repository's own GitHub Actions with `contents: read` and no secrets. It does not dispatch workflows, mutate labels, delete branches, or publish releases.
-- Do not create PATs, App credentials, write tokens, custom task scripts, project-specific Gateway task variants, arbitrary REST/GraphQL proxies, or cross-repository execution paths.
-- If a release is requested, do not submit it as task-v1 or run an interactive `make release` / `release.sh` command through a generic task. First verify the separate privileged release executor, protected release policy/workflow, exact source SHA, independent Environment approval, tag protection, registry preflight, and exact publication/tag/Release read-back. If any gate is absent, report the exact `RELEASE_*` blocker and do not attempt a write.
-- If Actions are disabled or unavailable, report that exact blocker; continue only connector-supported GitHub API operations and do not silently execute repository code elsewhere.
+Issue titles: CONTRIBUTING.md. GitHub ops: `.github/agent-capabilities.md` and `.github/agent-capability-status.md`; Gateway tasks: read-only `inspect`/`test`/`build`.
