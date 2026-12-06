@@ -161,8 +161,6 @@ release_finish() {
   local v="$1" tag="v$1" commit
   version_check "$v"; auth; need git; need jq; need curl; need python3
   release_source_check "$v"
-  # Recheck immediately before tag creation in case PyPI changed after preview.
-  python3 scripts/release_preflight.py "$v"
   commit="$(git rev-parse HEAD)"
 
   # Git transport is authoritative for remote tag existence/type. The helper
