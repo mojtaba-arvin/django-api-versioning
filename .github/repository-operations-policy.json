@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "workflows": {
+    ".github/workflows/agent-tooling.yml": {
+      "ref": "default_branch",
+      "request_id_input": "gateway_request_id",
+      "inputs": {
+        "gateway_request_id": {
+          "required": true,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$",
+          "max_length": 128
+        }
+      }
+    }
+  },
+  "branch_deletion": {
+    "enabled": true
+  }
+}
