@@ -1,8 +1,14 @@
 name: Agent tooling
+run-name: Agent tooling request ${{ inputs.gateway_request_id }}
 
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      gateway_request_id:
+        description: Correlation ID supplied by the protected repository-operations executor
+        required: true
+        type: string
 
 permissions:
   contents: read
