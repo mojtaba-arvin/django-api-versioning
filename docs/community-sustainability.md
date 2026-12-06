@@ -1,9 +1,9 @@
 # Community adoption and maintenance plan
 
 **Status:** Practical plan; adoption and succession are not yet established facts.  
-**Last reviewed:** 2026-11-28
+**Last reviewed:** 2026-12-06
 
-This plan turns the invitation in [Issue #151](https://github.com/mojtaba-arvin/django-api-versioning/issues/151) into bounded, verifiable work for independent Django and Django REST Framework users. It supplements, but does not replace, the technical contracts in the routing and negotiation references or the ownership rules in [GOVERNANCE.md](../GOVERNANCE.md).
+This plan describes bounded, verifiable work for independent Django and Django REST Framework adoption, technical feedback, and long-term project sustainability. It supplements, but does not replace, the technical contracts in the routing and negotiation references or the ownership rules in [GOVERNANCE.md](../GOVERNANCE.md).
 
 ## 1. Current position and honest reporting
 
@@ -157,7 +157,7 @@ The dates below are suggested checkpoints, not commitments or a guaranteed respo
 
 ## 6. Lightweight community reporting
 
-Maintain a short public update in Issue #151 or a linked discussion. Update only when there is new evidence. A useful format is:
+Maintain a short public update in a GitHub Discussion or another appropriate public community channel. Update only when there is new evidence. A useful format is:
 
 - **External evaluations:** number of reproducible reports; link to public reports where attribution is permitted.
 - **Independent reviews:** scope, reviewed commit/release, and findings/disposition.
@@ -180,7 +180,7 @@ The following text is prepared for maintainers to adapt for a GitHub Discussion,
 >
 > You do not need to become a maintainer. A small reproducible test, a documentation correction, or a focused review is valuable. Please include your package/framework versions, configuration, exact request and commands, and expected versus actual behavior. Do not share secrets or production customer data.
 >
-> Start with the [consumer OpenAPI example](../examples/openapi_contract/README.md), the [contribution guide](../CONTRIBUTING.md), and [Issue #151](https://github.com/mojtaba-arvin/django-api-versioning/issues/151). Feedback is welcome; independent adoption and external review will be reported only when supported by evidence and permission.
+> Start with the [consumer OpenAPI example](../examples/openapi_contract/README.md) and the [contribution guide](../CONTRIBUTING.md). Feedback is welcome; independent adoption and external review will be reported only when supported by evidence and permission.
 
 ## 8. Success criteria
 
