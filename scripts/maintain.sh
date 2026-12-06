@@ -6,8 +6,9 @@
 #
 # Run it from anywhere inside a clean clone of this repository. The Makefile
 # bootstrap synchronizes main before this script is loaded. It reads the
-# version from pyproject.toml, checks the
-# changelog and uv.lock, shows a release preview, and asks before publishing.
+# version from pyproject.toml, checks the changelog and uv.lock, compares the
+# candidate against the live PyPI release index, and only then asks to publish.
+# Equal, older, or already-listed PyPI versions fail closed before confirmation.
 # After confirmation it creates (or resumes) the annotated Git tag, waits for
 # the GitHub Actions release workflow, and verifies the PyPI package and
 # GitHub Release.
@@ -141,6 +142,9 @@ release_interactive() {
   echo "  Changelog: $(grep -F "## [$v] - " CHANGELOG.md | head -n 1 || true)"
   echo
   release_source_check "$v"
+  # This live PyPI check must happen before the confirmation prompt. It fails
+  # closed on network/API errors and rejects already-published or stale versions.
+  python3 scripts/release_preflight.py "$v"
   echo "Pre-release checks passed."
   if [[ ! -t 0 ]]; then
     die "Interactive confirmation is required. Run 'make release' in a terminal."

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-06
+
 ### Added
 
 - Export `UrlRegistry` from the package root so applications can create isolated route registries for independently composed URLconfs and DRF routers. The existing module-level registry remains the default; custom registries are opt-in and own their routes, removal boundaries, snapshots, transactions, and endpoint lifecycle metadata.
