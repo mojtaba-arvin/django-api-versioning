@@ -29,6 +29,7 @@ def test_manifest_matches_reviewed_v1_fixture_and_hides_implementation_details(
     version_range,
 ):
     target = UrlRegistry()
+    setattr(_view, "unserializable_private_attribute", object())
     target.register(
         "api/v1/orders/",
         _view,
@@ -204,6 +205,44 @@ def test_manifest_includes_versioned_drf_router_and_action_lifecycle(version_ran
             "sunset": None,
         }
     ]
+    assert "owner" not in json.dumps(manifest, sort_keys=True)
+
+
+def test_manifest_preserves_distinct_router_routes_without_owner_identity(
+    version_range,
+):
+    from rest_framework import viewsets
+
+    from django_api_versioning.routers import VersionedRouter
+
+    class OrdersViewSet(viewsets.ViewSet):
+        def list(self, request):
+            return None
+
+    target = UrlRegistry()
+    slash_router = VersionedRouter(
+        trailing_slash=True,
+        use_regex_path=False,
+        registry=target,
+    )
+    no_slash_router = VersionedRouter(
+        trailing_slash=False,
+        use_regex_path=False,
+        registry=target,
+    )
+    slash_router.register("shared-orders", OrdersViewSet, versions=[2], basename="shared")
+    no_slash_router.register(
+        "shared-orders", OrdersViewSet, versions=[2], basename="shared"
+    )
+
+    manifest = build_api_contract_manifest(target)
+    routes = manifest["routes"]
+
+    assert len(routes) == 2
+    assert len({route["route"] for route in routes}) == 2
+    assert {route["logical_endpoint"] for route in routes} == {
+        "shared-orders:shared-list"
+    }
     assert "owner" not in json.dumps(manifest, sort_keys=True)
 
 
