@@ -230,7 +230,9 @@ def test_manifest_preserves_distinct_router_routes_without_owner_identity(
         use_regex_path=False,
         registry=target,
     )
-    slash_router.register("shared-orders", OrdersViewSet, versions=[2], basename="shared")
+    slash_router.register(
+        "shared-orders", OrdersViewSet, versions=[2], basename="shared"
+    )
     no_slash_router.register(
         "shared-orders", OrdersViewSet, versions=[2], basename="shared"
     )
