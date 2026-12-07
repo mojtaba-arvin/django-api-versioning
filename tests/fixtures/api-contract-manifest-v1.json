@@ -1,0 +1,61 @@
+{
+  "manifest_format_version": 1,
+  "api_version_range": {
+    "minimum": 1,
+    "maximum": 3
+  },
+  "routes": [
+    {
+      "logical_endpoint": "orders",
+      "route": "api/v1/orders/",
+      "route_kind": "path",
+      "version": 1,
+      "source_version": 1,
+      "state": "active"
+    },
+    {
+      "logical_endpoint": "orders",
+      "route": "api/v2/orders/",
+      "route_kind": "path",
+      "version": 2,
+      "source_version": 1,
+      "state": "removed"
+    },
+    {
+      "logical_endpoint": "health",
+      "route": "health/",
+      "route_kind": "path",
+      "version": null,
+      "source_version": null,
+      "state": "active"
+    },
+    {
+      "logical_endpoint": "regex-items",
+      "route": "^regex/(?P<pk>[0-9]+)/$",
+      "route_kind": "regex",
+      "version": null,
+      "source_version": null,
+      "state": "active"
+    }
+  ],
+  "lifecycle": [
+    {
+      "logical_endpoint": "orders",
+      "version": 1,
+      "method": "GET",
+      "action": null,
+      "deprecated_at": "2026-01-01T23:34:05Z",
+      "sunset": "2026-12-01T00:00:00Z"
+    }
+  ],
+  "removal_boundaries": [
+    {
+      "logical_endpoint": "never-registered",
+      "from_version": 3
+    },
+    {
+      "logical_endpoint": "orders",
+      "from_version": 2
+    }
+  ]
+}
