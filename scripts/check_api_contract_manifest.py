@@ -20,7 +20,9 @@ from django.test import override_settings  # noqa: E402
 from django.urls import re_path  # noqa: E402
 
 from django_api_versioning.registry import UrlRegistry  # noqa: E402
-from django_api_versioning.testing import assert_api_contract_manifest_snapshot  # noqa: E402
+from django_api_versioning.testing import (  # noqa: E402
+    assert_api_contract_manifest_snapshot,
+)
 
 SNAPSHOT = ROOT / "tests" / "fixtures" / "api-contract-manifest-v1.json"
 
