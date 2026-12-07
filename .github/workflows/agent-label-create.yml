@@ -1,0 +1,331 @@
+# Opt-in label-only template. It creates one new repository label and has no privileged App Environment dependency.
+name: Agent label creation
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+env:
+  GATEWAY_SOURCE_SHA: d3892bb26d1ade4aa2341bf74c5e965799ab0b94
+
+concurrency:
+  group: label-create-${{ github.repository }}-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    name: Validate and preview repository operation
+    if: >-
+      github.event.issue.pull_request == null &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (
+        (github.event_name == 'issues' && github.event.action == 'opened') ||
+        (github.event_name == 'issue_comment' && github.event.action == 'created')
+      ) &&
+      (
+        contains(github.event.comment.body || github.event.issue.body, 'agent-label-create:v1')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      operation: ${{ steps.preview.outputs.operation }}
+      request_id: ${{ steps.preview.outputs.request_id }}
+      digest: ${{ steps.preview.outputs.digest }}
+      request_b64: ${{ steps.preview.outputs.request_b64 }}
+      workflow_b64: ${{ steps.preview.outputs.workflow_b64 }}
+      inputs_b64: ${{ steps.preview.outputs.inputs_b64 }}
+      branch: ${{ steps.preview.outputs.branch }}
+      expected_sha: ${{ steps.preview.outputs.expected_sha }}
+      label_name: ${{ steps.preview.outputs.label_name }}
+      label_color: ${{ steps.preview.outputs.label_color }}
+      label_description: ${{ steps.preview.outputs.label_description }}
+      default_branch_head: ${{ steps.preview.outputs.default_branch_head }}
+    steps:
+      - name: Check out protected policy and source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch pinned public Gateway validator source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init gateway-src
+          git -C gateway-src remote add origin https://github.com/mojtaba-arvin/github-agent-gateway.git
+          git -C gateway-src fetch --quiet --depth=1 origin "$GATEWAY_SOURCE_SHA"
+          git -C gateway-src checkout --quiet --detach FETCH_HEAD
+          test "$(git -C gateway-src rev-parse HEAD)" = "$GATEWAY_SOURCE_SHA"
+
+      - name: Build a read-only, state-bound preview
+        id: preview
+        env:
+          REQUEST_BODY_JSON: ${{ toJSON(github.event.comment.body || github.event.issue.body) }}
+          ACTOR_ID: ${{ github.actor_id }}
+          EVENT_ID: ${{ github.event.comment.id || github.event.issue.id }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: gateway-src
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import base64, json, os, subprocess
+          from pathlib import Path
+          from gateway.repository_ops import (
+              DISPATCH_MARKER, DELETE_MARKER, LABEL_CREATE_MARKER, parse_workflow_dispatch_request,
+              parse_branch_delete_request, parse_label_create_request, operation_preview_digest,
+          )
+          from gateway.task import TaskError
+
+          body=json.loads(os.environ["REQUEST_BODY_JSON"])
+          policy=json.loads(Path(".github/repository-operations-policy.json").read_text(encoding="utf-8"))
+          agent_policy=json.loads(Path(".github/agent-policy.json").read_text(encoding="utf-8"))
+          if type(int(os.environ["ACTOR_ID"])) is not int or int(os.environ["ACTOR_ID"]) not in agent_policy.get("trusted_actor_ids", []):
+              raise SystemExit("request actor is not trusted by protected agent policy")
+          if policy.get("schema_version") != 1:
+              raise SystemExit("unsupported repository operations policy")
+          repo=os.environ["GITHUB_REPOSITORY"]
+          default_branch=os.environ["DEFAULT_BRANCH"]
+          default_head=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          event_id=os.environ["EVENT_ID"]
+          actor_id=int(os.environ["ACTOR_ID"])
+          policy_sha=subprocess.check_output(["git","rev-parse","HEAD:.github/repository-operations-policy.json"],text=True).strip()
+
+          if body.startswith(DISPATCH_MARKER + "\n"):
+              req=parse_workflow_dispatch_request(body,policy)
+              comment_pages=json.loads(subprocess.check_output(["gh","api","--paginate","--slurp","repos/{}/issues/{}/comments?per_page=100".format(repo,os.environ["ISSUE_NUMBER"])],text=True))
+              comments=[comment for page in comment_pages for comment in page]
+              if any("gateway-operation-audit:v1 request_id="+req.request_id in (comment.get("body") or "") for comment in comments):
+                  raise SystemExit("operation request ID was already used")
+              workflow_path=req.workflow
+              workflow_text=Path(workflow_path).read_text(encoding="utf-8")
+              if "workflow_dispatch:" not in workflow_text:
+                  raise SystemExit("allowlisted workflow does not declare workflow_dispatch")
+              if "run-name:" not in workflow_text or f"inputs.{req.request_id_input}" not in workflow_text:
+                  raise SystemExit("allowlisted workflow must expose the request ID in run-name for exact run correlation")
+              before={"workflow_blob":subprocess.check_output(["git","rev-parse",f"HEAD:{workflow_path}"],text=True).strip()}
+              data={"workflow":workflow_path,"ref":default_branch,"inputs":req.inputs}
+              result=operation_preview_digest(repository=repo,default_branch=default_branch,default_branch_head=default_head,
+                  operation="workflow.dispatch",request_id=req.request_id,event_id=event_id,actor_id=actor_id,
+                  policy_sha=policy_sha,operation_data=data,before_state=before)
+              outputs={"operation":"workflow.dispatch","request_id":req.request_id,"workflow_b64":base64.b64encode(workflow_path.encode()).decode(),
+                       "inputs_b64":base64.b64encode(json.dumps(req.inputs,sort_keys=True).encode()).decode()}
+          elif body.startswith(DELETE_MARKER + "\n"):
+              req=parse_branch_delete_request(body)
+              comment_pages=json.loads(subprocess.check_output(["gh","api","--paginate","--slurp","repos/{}/issues/{}/comments?per_page=100".format(repo,os.environ["ISSUE_NUMBER"])],text=True))
+              comments=[comment for page in comment_pages for comment in page]
+              if any("gateway-operation-audit:v1 request_id="+req.request_id in (comment.get("body") or "") for comment in comments):
+                  raise SystemExit("operation request ID was already used")
+              if policy.get("branch_deletion",{}).get("enabled") is not True:
+                  raise SystemExit("branch deletion is not enabled by protected repository policy")
+              if req.branch == default_branch:
+                  raise SystemExit("default branch cannot be deleted")
+              import urllib.parse
+              encoded=urllib.parse.quote(req.branch,safe="")
+              branch=subprocess.check_output(["gh","api",f"repos/{repo}/branches/{encoded}"],text=True)
+              branch_data=json.loads(branch)
+              pages=json.loads(subprocess.check_output(["gh","api","--paginate","--slurp",f"repos/{repo}/pulls?state=open&per_page=100"],text=True))
+              pulls=[p for page in pages for p in page]
+              references=[p["number"] for p in pulls if p.get("head",{}).get("ref")==req.branch or p.get("base",{}).get("ref")==req.branch]
+              before={"head_sha":branch_data["commit"]["sha"],"protected":branch_data.get("protected") is True,"open_pr_numbers":references}
+              if before["head_sha"] != req.expected_sha:
+                  raise SystemExit("branch HEAD differs from expected_sha")
+              if before["protected"]:
+                  raise SystemExit("protected branch cannot be deleted")
+              if references:
+                  raise SystemExit("branch is referenced by an open pull request")
+              data={"branch":req.branch,"expected_sha":req.expected_sha}
+              result=operation_preview_digest(repository=repo,default_branch=default_branch,default_branch_head=default_head,
+                  operation="branch.delete",request_id=req.request_id,event_id=event_id,actor_id=actor_id,
+                  policy_sha=policy_sha,operation_data=data,before_state=before)
+              outputs={"operation":"branch.delete","request_id":req.request_id,"branch":req.branch,"expected_sha":req.expected_sha}
+
+          elif body.startswith(LABEL_CREATE_MARKER + "\n"):
+              req=parse_label_create_request(body)
+              if policy.get("label_creation",{}).get("enabled") is not True:
+                  raise SystemExit("label creation is not enabled by protected repository policy")
+              comment_pages=json.loads(subprocess.check_output(["gh","api","--paginate","--slurp","repos/{}/issues/{}/comments?per_page=100".format(repo,os.environ["ISSUE_NUMBER"])],text=True))
+              comments=[comment for page in comment_pages for comment in page]
+              if any("gateway-operation-audit:v1 request_id="+req.request_id in (comment.get("body") or "") for comment in comments):
+                  raise SystemExit("operation request ID was already used")
+              pages=json.loads(subprocess.check_output(["gh","api","--paginate","--slurp",f"repos/{repo}/labels?per_page=100"],text=True))
+              labels=[label for page in pages for label in page]
+              existing=next((label for label in labels if label.get("name","").casefold()==req.name.casefold()),None)
+              before={"exists": existing is not None, "label": None if existing is None else {
+                  "name": existing.get("name"), "color": existing.get("color","").upper(),
+                  "description": existing.get("description") or ""
+              }}
+              data={"name":req.name,"color":req.color,"description":req.description}
+              result=operation_preview_digest(repository=repo,default_branch=default_branch,default_branch_head=default_head,
+                  operation="label.create",request_id=req.request_id,event_id=event_id,actor_id=actor_id,
+                  policy_sha=policy_sha,operation_data=data,before_state=before)
+              outputs={"operation":"label.create","request_id":req.request_id,"label_name":req.name,
+                       "label_color":req.color,"label_description":req.description}
+          else:
+              raise SystemExit("unsupported repository operation marker")
+
+          outputs["digest"]=result["digest"]
+          outputs["request_b64"]=base64.b64encode(body.encode("utf-8")).decode()
+          outputs["default_branch_head"]=default_head
+          with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as out:
+              for key,value in outputs.items():
+                  out.write(f"{key}={value}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf-8") as summary:
+              summary.write("# Repository operation preview\n\n")
+              summary.write(f"Operation: {outputs['operation']}\n\nRequest: {outputs['request_id']}\n\n")
+              summary.write(f"Target: {repo}\n\nDefault-branch SHA: {default_head}\n\nDigest: {result['digest']}\n\n")
+              summary.write("Apply is blocked until the protected github-admin Environment approves this exact run.\n")
+          PY
+
+  create-label:
+    name: Create one repository label
+    needs: preview
+    if: needs.preview.outputs.operation == 'label.create'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out the exact protected policy revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Fetch pinned public Gateway validator source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init gateway-src
+          git -C gateway-src remote add origin https://github.com/mojtaba-arvin/github-agent-gateway.git
+          git -C gateway-src fetch --quiet --depth=1 origin "$GATEWAY_SOURCE_SHA"
+          git -C gateway-src checkout --quiet --detach FETCH_HEAD
+          test "$(git -C gateway-src rev-parse HEAD)" = "$GATEWAY_SOURCE_SHA"
+
+      - name: Revalidate request and create or verify one label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          EVENT_ID: ${{ github.event.comment.id || github.event.issue.id }}
+          EVENT_TYPE: ${{ github.event_name }}
+          ACTOR_ID: ${{ github.actor_id }}
+          REQUEST_ID: ${{ needs.preview.outputs.request_id }}
+          EXPECTED_DIGEST: ${{ needs.preview.outputs.digest }}
+          REQUEST_B64: ${{ needs.preview.outputs.request_b64 }}
+          DEFAULT_BRANCH_HEAD: ${{ needs.preview.outputs.default_branch_head }}
+          PYTHONPATH: gateway-src
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import base64, json, os, subprocess
+          from pathlib import Path
+          from gateway.repository_ops import parse_label_create_request, operation_preview_digest
+
+          repo=os.environ["GITHUB_REPOSITORY"]
+          issue_number=os.environ["ISSUE_NUMBER"]
+          event_id=os.environ["EVENT_ID"]
+          actor_id=int(os.environ["ACTOR_ID"])
+          body=base64.b64decode(os.environ["REQUEST_B64"]).decode("utf-8")
+
+          if os.environ["EVENT_TYPE"] == "issues":
+              event=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/issues/{issue_number}"],text=True))
+              if event.get("pull_request") or str(event["id"]) != event_id or event.get("state") != "open":
+                  raise SystemExit("source issue identity/state changed")
+              live_body=event.get("body") or ""
+              live_actor=int(event["user"]["id"])
+          elif os.environ["EVENT_TYPE"] == "issue_comment":
+              event=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/issues/comments/{event_id}"],text=True))
+              if str(event["user"]["id"]) != str(actor_id) or not event["issue_url"].endswith("/issues/"+issue_number):
+                  raise SystemExit("source comment identity changed")
+              live_body=event.get("body") or ""
+              live_actor=int(event["user"]["id"])
+          else:
+              raise SystemExit("unsupported source event")
+          if live_body != body or live_actor != actor_id:
+              raise SystemExit("source request body or actor changed after preview")
+
+          agent_policy=json.loads(Path(".github/agent-policy.json").read_text(encoding="utf-8"))
+          if actor_id not in agent_policy.get("trusted_actor_ids",[]):
+              raise SystemExit("request actor is no longer trusted")
+          policy=json.loads(Path(".github/repository-operations-policy.json").read_text(encoding="utf-8"))
+          if policy.get("label_creation",{}).get("enabled") is not True:
+              raise SystemExit("label creation is not enabled by protected repository policy")
+          req=parse_label_create_request(body)
+          if req.request_id != os.environ["REQUEST_ID"]:
+              raise SystemExit("request ID changed after preview")
+
+          repo_data=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}"],text=True))
+          default_branch=repo_data["default_branch"]
+          current_default=subprocess.check_output(["gh","api",f"repos/{repo}/commits/{default_branch}","--jq",".sha"],text=True).strip()
+          if current_default != os.environ["DEFAULT_BRANCH_HEAD"]:
+              raise SystemExit("default branch moved after preview; submit a new request")
+          policy_sha=subprocess.check_output(["git","rev-parse","HEAD:.github/repository-operations-policy.json"],text=True).strip()
+
+          comment_pages=json.loads(subprocess.check_output(["gh","api","--paginate","--slurp",f"repos/{repo}/issues/{issue_number}/comments?per_page=100"],text=True))
+          comments=[comment for page in comment_pages for comment in page]
+          if any("gateway-operation-audit:v1 request_id="+req.request_id in (comment.get("body") or "") for comment in comments):
+              raise SystemExit("operation request ID was already used")
+
+          def find_label():
+              pages=json.loads(subprocess.check_output(["gh","api","--paginate","--slurp",f"repos/{repo}/labels?per_page=100"],text=True))
+              labels=[label for page in pages for label in page]
+              return next((label for label in labels if label.get("name","").casefold()==req.name.casefold()),None)
+
+          existing=find_label()
+          before={"exists": existing is not None, "label": None if existing is None else {
+              "name": existing.get("name"), "color": existing.get("color","").upper(),
+              "description": existing.get("description") or ""
+          }}
+          data={"name":req.name,"color":req.color,"description":req.description}
+          result=operation_preview_digest(repository=repo,default_branch=default_branch,
+              default_branch_head=current_default,operation="label.create",request_id=req.request_id,
+              event_id=event_id,actor_id=actor_id,policy_sha=policy_sha,
+              operation_data=data,before_state=before)
+          if result["digest"] != os.environ["EXPECTED_DIGEST"]:
+              raise SystemExit("label-create digest changed after preview")
+
+          if existing is None:
+              Path("label.json").write_text(json.dumps(data),encoding="utf-8")
+              created=subprocess.run(["gh","api","--method","POST",f"repos/{repo}/labels","--input","label.json"],
+                                     capture_output=True,text=True)
+              if created.returncode != 0:
+                  # A concurrent request may have created the same name after our read.
+                  existing=find_label()
+                  if existing is None:
+                      raise SystemExit("GitHub label creation failed: "+created.stderr[-1000:])
+                  status="already_exists_unchanged"
+              else:
+                  status="created"
+          else:
+              status="already_exists_unchanged"
+
+          verified=find_label()
+          if verified is None:
+              raise SystemExit("label read-back failed: label is absent")
+          if status == "created":
+              actual={"name":verified.get("name"),"color":verified.get("color","").upper(),
+                      "description":verified.get("description") or ""}
+              if actual != data:
+                  raise SystemExit("created label read-back does not match the requested values")
+          audit="gateway-operation-audit:v1 request_id={} operation=label.create status={} name={!r}".format(
+              req.request_id,status,verified.get("name"))
+          subprocess.run(["gh","api","--method","POST",f"repos/{repo}/issues/{issue_number}/comments","-f","body="+audit],check=True)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf-8") as summary:
+              summary.write("# Repository label operation\n\n")
+              summary.write(f"Request: {req.request_id}\n\nLabel: {verified.get('name')}\n\nStatus: {status}\n")
+              summary.write("Existing labels are never modified by this operation.\n")
+          print(f"Label operation verified: {status}; name={verified.get('name')!r}")
+          PY
+
