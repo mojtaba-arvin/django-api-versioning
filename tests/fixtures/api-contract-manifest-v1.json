@@ -52,6 +52,10 @@
     {
       "logical_endpoint": "never-registered",
       "from_version": 3
+    },
+    {
+      "logical_endpoint": "orders",
+      "from_version": 2
     }
   ]
 }
