@@ -201,3 +201,159 @@ def test_matrix_snapshot_update_creates_missing_parent_directories(tmp_path):
     assert json.loads(snapshot.read_text(encoding="utf-8")) == {
         "api/v1/x": {"1": "<lambda>"}
     }
+
+
+def _manifest_registry(*, sunset="2026-12-01T00:00:00Z"):
+    from django_api_versioning.registry import UrlRegistry
+
+    target = UrlRegistry()
+    target.register(
+        "api/v1/orders/",
+        lambda request: None,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="orders",
+    )
+    target.register(
+        "api/v2/orders/",
+        lambda request: None,
+        source_version=1,
+        route_version=2,
+        logical_endpoint="orders",
+    )
+    target.register_endpoint_lifecycle(
+        "orders",
+        1,
+        method="GET",
+        deprecated_at="2026-01-01T00:00:00Z",
+        sunset=sunset,
+    )
+    return target
+
+
+def test_api_manifest_snapshot_accepts_an_unchanged_reviewed_baseline(tmp_path):
+    from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+    target = _manifest_registry()
+    snapshot = tmp_path / "manifest.json"
+
+    assert_api_contract_manifest_snapshot(
+        snapshot, registry=target, update=True, strict=False
+    )
+    assert_api_contract_manifest_snapshot(snapshot, registry=target, strict=True)
+
+
+def test_api_manifest_snapshot_strict_mode_requires_a_baseline(tmp_path):
+    from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+    target = _manifest_registry()
+    snapshot = tmp_path / "missing.json"
+
+    with pytest.raises(ContractSnapshotError, match="does not exist"):
+        assert_api_contract_manifest_snapshot(snapshot, registry=target, strict=True)
+
+    assert not snapshot.exists()
+
+
+def test_api_manifest_snapshot_strict_mode_rejects_empty_registry(tmp_path):
+    from django_api_versioning.registry import UrlRegistry
+    from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+    with pytest.raises(ContractSnapshotError, match="manifest is empty"):
+        assert_api_contract_manifest_snapshot(
+            tmp_path / "empty.json", registry=UrlRegistry(), strict=True
+        )
+
+
+def test_api_manifest_snapshot_rejects_malformed_json(tmp_path):
+    from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+    snapshot = tmp_path / "malformed.json"
+    snapshot.write_text("{not-json", encoding="utf-8")
+
+    with pytest.raises(ContractSnapshotError, match="not valid readable JSON"):
+        assert_api_contract_manifest_snapshot(
+            snapshot, registry=_manifest_registry(), strict=True
+        )
+
+
+def test_api_manifest_snapshot_rejects_valid_json_with_invalid_shape(tmp_path):
+    from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+    snapshot = tmp_path / "wrong-shape.json"
+    snapshot.write_text('{"routes": []}', encoding="utf-8")
+
+    with pytest.raises(ContractSnapshotError, match="must be a JSON object"):
+        assert_api_contract_manifest_snapshot(
+            snapshot, registry=_manifest_registry(), strict=True
+        )
+
+
+def test_api_manifest_snapshot_reports_route_removal_and_state_drift(tmp_path):
+    from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+    target = _manifest_registry()
+    snapshot = tmp_path / "manifest.json"
+    assert_api_contract_manifest_snapshot(
+        snapshot, registry=target, update=True, strict=False
+    )
+
+    target.remove("orders", 2)
+    with pytest.raises(ContractSnapshotError) as error:
+        assert_api_contract_manifest_snapshot(snapshot, registry=target, strict=True)
+
+    message = str(error.value)
+    assert "api/v2/orders/" in message
+    assert "v2" in message
+    assert "state 'active' -> 'removed'" in message
+    assert "removal boundary" in message
+
+
+def test_api_manifest_snapshot_reports_lifecycle_metadata_drift(tmp_path):
+    from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+    snapshot = tmp_path / "manifest.json"
+    reviewed = _manifest_registry(sunset="2026-12-01T00:00:00Z")
+    current = _manifest_registry(sunset="2027-01-01T00:00:00Z")
+    assert_api_contract_manifest_snapshot(
+        snapshot, registry=reviewed, update=True, strict=False
+    )
+
+    with pytest.raises(ContractSnapshotError) as error:
+        assert_api_contract_manifest_snapshot(snapshot, registry=current, strict=True)
+
+    message = str(error.value)
+    assert "lifecycle endpoint='orders' v1 method='GET'" in message
+    assert "sunset" in message
+    assert "2026-12-01T00:00:00Z" in message
+    assert "2027-01-01T00:00:00Z" in message
+
+
+def test_api_manifest_snapshot_refresh_requires_explicit_non_strict_update(tmp_path):
+    from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+    target = _manifest_registry()
+    snapshot = tmp_path / "nested" / "manifest.json"
+
+    with pytest.raises(ContractSnapshotError, match="mutually exclusive"):
+        assert_api_contract_manifest_snapshot(
+            snapshot, registry=target, update=True, strict=True
+        )
+
+    assert_api_contract_manifest_snapshot(
+        snapshot, registry=target, update=True, strict=False
+    )
+    assert snapshot.is_file()
+    assert_api_contract_manifest_snapshot(snapshot, registry=target, strict=True)
+
+
+def test_api_manifest_snapshot_non_strict_check_does_not_create_missing_baseline(
+    tmp_path,
+):
+    from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+    snapshot = tmp_path / "missing.json"
+    assert_api_contract_manifest_snapshot(
+        snapshot, registry=_manifest_registry(), strict=False
+    )
+    assert not snapshot.exists()
