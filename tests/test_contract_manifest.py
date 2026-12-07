@@ -355,7 +355,6 @@ def test_manifest_projection_preserves_router_state_after_owner_collision():
     assert build_api_contract_manifest(route_registry) == before
 
 
-
 def test_manifest_lifecycle_omits_unspecified_dates_and_operation_scope():
     route_registry = UrlRegistry()
     route_registry.register(
