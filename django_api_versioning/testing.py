@@ -294,9 +294,7 @@ def _manifest_diff(expected: dict, current: dict) -> str:
         (item.get("logical_endpoint"), item.get("from_version"))
         for item in current.get("removal_boundaries", [])
     }
-    for endpoint, version in sorted(
-        expected_boundaries ^ current_boundaries, key=repr
-    ):
+    for endpoint, version in sorted(expected_boundaries ^ current_boundaries, key=repr):
         prefix = "+" if (endpoint, version) in current_boundaries else "-"
         lines.append(
             f"{prefix} removal boundary endpoint={endpoint!r} "
@@ -333,7 +331,9 @@ def assert_api_contract_manifest_snapshot(
     try:
         current = build_api_contract_manifest(registry)
     except TypeError as exc:
-        raise ContractSnapshotError(f"Cannot build API contract manifest: {exc}") from exc
+        raise ContractSnapshotError(
+            f"Cannot build API contract manifest: {exc}"
+        ) from exc
 
     if strict and not (
         current["routes"] or current["lifecycle"] or current["removal_boundaries"]
@@ -347,7 +347,8 @@ def assert_api_contract_manifest_snapshot(
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(
-                json.dumps(current, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+                json.dumps(current, ensure_ascii=False, indent=2, sort_keys=True)
+                + "\n",
                 encoding="utf-8",
             )
         except OSError as exc:
