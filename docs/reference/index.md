@@ -42,7 +42,7 @@ Manifest v1 contains:
 
 The projection reads one immutable `UrlRegistry` snapshot. Its output is deterministically ordered and contains no callback names, Python import paths, source locations, router-owner identity, registry generation, or generation timestamp. Unversioned versions and absent optional values are represented as JSON `null`.
 
-The normative [Manifest v1 JSON Schema](../schemas/api-contract-manifest-v1.schema.json) defines the exact shape. The manifest is not OpenAPI: use the consumer application's per-version OpenAPI documents for request/response representation, and request-level application tests for authorization, tenant isolation, side effects, error semantics, and business behavior. A matching manifest does not prove semantic backward compatibility.
+The normative [Manifest v1 JSON Schema](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/docs/schemas/api-contract-manifest-v1.schema.json) defines the exact shape. The manifest is not OpenAPI: use the consumer application's per-version OpenAPI documents for request/response representation, and request-level application tests for authorization, tenant isolation, side effects, error semantics, and business behavior. A matching manifest does not prove semantic backward compatibility.
 
 ## Settings
 
