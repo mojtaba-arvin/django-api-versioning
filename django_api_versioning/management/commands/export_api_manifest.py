@@ -9,7 +9,9 @@ from ...testing import _load_root_urlconf
 
 
 class Command(BaseCommand):
-    help = "Export a deterministic JSON manifest of registered API routes and lifecycle."
+    help = (
+        "Export a deterministic JSON manifest of registered API routes and lifecycle."
+    )
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -36,7 +38,9 @@ class Command(BaseCommand):
         try:
             _load_root_urlconf()
         except Exception as exc:
-            raise CommandError(f"Could not load the project's root URLconf: {exc}") from exc
+            raise CommandError(
+                f"Could not load the project's root URLconf: {exc}"
+            ) from exc
 
         snapshot = registry.current_snapshot
         if (
@@ -52,12 +56,15 @@ class Command(BaseCommand):
             )
 
         manifest = build_api_contract_manifest(registry)
-        serialized = json.dumps(
-            manifest,
-            ensure_ascii=False,
-            indent=2,
-            sort_keys=True,
-        ) + "\n"
+        serialized = (
+            json.dumps(
+                manifest,
+                ensure_ascii=False,
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n"
+        )
 
         if not output:
             self.stdout.write(serialized, ending="")
