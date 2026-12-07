@@ -37,8 +37,6 @@ jobs:
             -r examples/consumer_migration/requirements.txt
 
       - name: Enforce reviewed API contract manifest snapshot
-        env:
-          DJANGO_SETTINGS_MODULE: integration_test_project.project.settings
         run: python scripts/check_api_contract_manifest.py
 
       - name: Run package tests with optional OpenAPI adapter coverage
