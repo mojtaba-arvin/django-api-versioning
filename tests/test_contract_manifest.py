@@ -353,3 +353,89 @@ def test_manifest_projection_preserves_router_state_after_owner_collision():
         second.register("shared", ItemsViewSet, version=1, basename="shared")
 
     assert build_api_contract_manifest(route_registry) == before
+
+
+
+def test_manifest_lifecycle_omits_unspecified_dates_and_operation_scope():
+    route_registry = UrlRegistry()
+    route_registry.register(
+        "api/v1/orders/",
+        _view,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="orders",
+    )
+    route_registry.register_endpoint_lifecycle(
+        "orders",
+        1,
+        deprecated_at="2027-01-01T00:00:00Z",
+    )
+
+    manifest = build_api_contract_manifest(route_registry)
+
+    assert manifest["lifecycle"] == [
+        {
+            "logical_endpoint": "orders",
+            "version": 1,
+            "method": None,
+            "action": None,
+            "deprecated_at": "2027-01-01T00:00:00Z",
+            "sunset": None,
+        }
+    ]
+
+
+def test_export_command_wraps_root_urlconf_loading_errors(
+    clean_default_registry, monkeypatch
+):
+    def fail_loading():
+        raise RuntimeError("broken URLconf")
+
+    monkeypatch.setattr(export_module, "_load_root_urlconf", fail_loading)
+
+    with pytest.raises(CommandError, match="Could not load the project's root URLconf"):
+        call_command("export_api_manifest", allow_empty=True)
+
+
+def test_export_command_rejects_directory_as_output_path(
+    clean_default_registry, tmp_path
+):
+    registry.register(
+        "api/v1/orders/",
+        _view,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="orders",
+    )
+    destination = tmp_path / "manifest-directory"
+    destination.mkdir()
+
+    with pytest.raises(CommandError, match="Output path is not a regular file"):
+        call_command(
+            "export_api_manifest",
+            output=str(destination),
+            overwrite=True,
+        )
+
+
+def test_export_command_wraps_output_write_errors(
+    clean_default_registry, monkeypatch, tmp_path
+):
+    registry.register(
+        "api/v1/orders/",
+        _view,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="orders",
+    )
+
+    def fail_write(self, *args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "write_text", fail_write)
+
+    with pytest.raises(CommandError, match="Could not write API manifest"):
+        call_command(
+            "export_api_manifest",
+            output=str(tmp_path / "manifest.json"),
+        )
