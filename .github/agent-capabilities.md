@@ -1,6 +1,6 @@
 # GitHub Agent Capabilities — Standard Contract
 
-This document defines the same agent access and execution contract used by every repository bootstrapped with `github-repository-bootstrap`. Do not customize its policy, permissions, workflow, task types, or scripts for an individual project.
+This document defines the standard agent access and execution contract used by repositories bootstrapped with `github-repository-bootstrap`. Optional repository-operations capabilities are separate, explicitly enabled extensions; they do not customize or expand task-v1.
 
 ## Direct GitHub API operations
 
@@ -12,7 +12,8 @@ A successful read does not prove write access. Report exact permission/API failu
 
 | Operation | Standard capability | Required handling |
 |---|---|---|
-| Add/remove Issue labels | Connector-direct when the integration exposes the label operation and Issues: write is granted | Prefer existing labels; verify the final label set. Do not create or redefine labels unless explicitly requested. |
+| Add/remove Issue labels | Connector-direct when the integration exposes the label operation and Issues: write is granted | Prefer existing labels; verify the final label set. This changes labels on Issues/PRs, not repository label definitions. |
+| Create a repository label definition | Opt-in Gateway `label.create` repository operation; trusted actor only | One new label per request. Uses `Issues: write` plus `Contents: read` for protected policy checkout. Existing labels are never modified or deleted. No App key, PAT, or task-v1 write permission. |
 | Dispatch a workflow | Not part of Gateway task-v1 | Use only an explicit connector workflow-dispatch action with Actions: write. A `workflow_dispatch` declaration alone does not grant dispatch access. Otherwise report `WORKFLOW_DISPATCH_NOT_AVAILABLE`. |
 | Delete a branch | Not an arbitrary Gateway task | Use an explicit connector branch-delete action if exposed, or a pre-existing reviewed cleanup workflow limited to its documented scope. Re-read branch SHA/protection and open-PR references immediately before deletion. Never delete the default/protected branch or a branch used by an open PR. Otherwise report `BRANCH_DELETE_NOT_AVAILABLE`. |
 | Publish a release | Not part of ordinary Bootstrap/task-v1 | Never execute interactive `make release` through inspect/test/build. Use only the separate privileged Python/PyPI release executor after all independent-approval, tag-protection, exact-source, registry, and read-back gates pass. Otherwise report the exact release blocker. |
@@ -70,6 +71,10 @@ agent-task:v1
 ```
 
 Do not add prose, Markdown fences, shell commands, URLs, actor IDs, or extra fields.
+
+## Optional repository operations
+
+`label-create.yml` is an opt-in label-only workflow, separate from task-v1. The `label.create` operation is enabled only by `.github/repository-operations-policy.json`, validates a strict `agent-label-create:v1` request, binds the preview to the trusted actor/event/policy/default-branch state, and reads the created label back. The canonical template blob is `5eb8a2fa965ae098bf2c853c3fe6ca3b65918e9a`; its validator source is pinned to immutable Gateway commit `d3892bb26d1ade4aa2341bf74c5e965799ab0b94`. It cannot update/delete labels or run arbitrary API requests. The target policy and workflow are protected by normal PR governance. This dedicated profile contains only preview and label-apply jobs. Preview uses `contents: read` and `issues: read`; apply uses `contents: read` and `issues: write`. It does not include workflow dispatch, branch deletion, `actions: write`, `contents: write`, or a privileged Environment.
 
 ## Privileged operations
 
