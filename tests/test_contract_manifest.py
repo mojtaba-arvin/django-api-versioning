@@ -25,7 +25,10 @@ def clean_default_registry(monkeypatch):
     registry.clear()
 
 
-def test_manifest_projects_active_removed_regex_and_unversioned_routes():
+def test_manifest_projects_active_removed_regex_and_unversioned_routes(monkeypatch):
+    from django_api_versioning.settings import api_settings
+
+    monkeypatch.setattr(api_settings, "API_MAX_VERSION", 2)
     route_registry = UrlRegistry()
     route_registry.register(
         "api/v1/orders/",
@@ -163,8 +166,9 @@ def test_manifest_is_deterministic_and_does_not_expose_implementation_details():
     }
 
 
-def test_manifest_accepts_explicit_registry_without_leaking_default_registry():
-    registry.clear()
+def test_manifest_accepts_explicit_registry_without_leaking_default_registry(
+    clean_default_registry,
+):
     before = build_api_contract_manifest()
     isolated = UrlRegistry()
     isolated.register(
