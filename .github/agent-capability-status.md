@@ -48,7 +48,7 @@ This file records observed repository-specific availability. It does not change 
 
 ## Verified Gateway label-create smoke test
 
-- Capability: `label.create` through the dedicated `.github/workflows/repository-operations.yml` label-only profile.
+- Capability: `label.create` through the dedicated `.github/workflows/agent-label-create.yml` label-only profile.
 - Target main SHA: `63be5174e4f02cf16a0f32bdbee769e29eaf70ed`.
 - Gateway template: `templates/label-create.yml`, blob SHA `5eb8a2fa965ae098bf2c853c3fe6ca3b65918e9a`.
 - Pinned validator source: `mojtaba-arvin/github-agent-gateway@d3892bb26d1ade4aa2341bf74c5e965799ab0b94`.
