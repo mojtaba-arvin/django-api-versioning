@@ -264,8 +264,9 @@ def test_export_command_rejects_overwrite_without_output(clean_default_registry)
 def test_manifest_v1_schema_and_fixture_define_the_same_public_shape():
     root = Path(__file__).parent
     schema = json.loads(
-        (root.parent / "docs" / "schemas" / "api-contract-manifest-v1.schema.json")
-        .read_text(encoding="utf-8")
+        (
+            root.parent / "docs" / "schemas" / "api-contract-manifest-v1.schema.json"
+        ).read_text(encoding="utf-8")
     )
     fixture = json.loads(
         (root / "fixtures" / "api-contract-manifest-v1.json").read_text(
@@ -324,7 +325,8 @@ def test_manifest_projects_drf_router_inheritance_without_owner_metadata(monkeyp
 
     manifest = build_api_contract_manifest(route_registry)
     list_routes = [
-        item for item in manifest["routes"]
+        item
+        for item in manifest["routes"]
         if item["logical_endpoint"] == "items:items-list"
     ]
 
