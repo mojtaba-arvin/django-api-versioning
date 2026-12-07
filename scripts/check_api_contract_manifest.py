@@ -9,18 +9,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault(
-    "DJANGO_SETTINGS_MODULE", "integration_test_project.project.settings"
+    "DJANGO_SETTINGS_MODULE", "tests.settings"
 )
 
-import django
+import django  # noqa: E402
 
 django.setup()
 
-from django.test import override_settings
-from django.urls import re_path
+from django.test import override_settings  # noqa: E402
+from django.urls import re_path  # noqa: E402
 
-from django_api_versioning.registry import UrlRegistry
-from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+from django_api_versioning.registry import UrlRegistry  # noqa: E402
+from django_api_versioning.testing import assert_api_contract_manifest_snapshot  # noqa: E402
 
 SNAPSHOT = ROOT / "tests" / "fixtures" / "api-contract-manifest-v1.json"
 
