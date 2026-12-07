@@ -12,7 +12,6 @@ from django_api_versioning.management.commands import export_api_manifest
 from django_api_versioning.registry import UrlRegistry, registry
 from django_api_versioning.settings import api_settings
 
-
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "api-contract-manifest-v1.json"
 
 
@@ -140,10 +139,7 @@ def test_manifest_defaults_to_the_package_registry(version_range):
             route_version=1,
             logical_endpoint="default",
         )
-        assert (
-            build_api_contract_manifest()["routes"][0]["logical_endpoint"]
-            == "default"
-        )
+        assert build_api_contract_manifest()["routes"][0]["logical_endpoint"] == "default"
     finally:
         registry.clear()
 
@@ -177,8 +173,7 @@ def test_manifest_includes_versioned_drf_router_and_action_lifecycle(version_ran
 
     assert manifest["routes"]
     assert all(
-        route["logical_endpoint"] == "orders:order-list"
-        for route in manifest["routes"]
+        route["logical_endpoint"] == "orders:order-list" for route in manifest["routes"]
     )
     assert {route["route_kind"] for route in manifest["routes"]} == {"regex"}
     assert manifest["lifecycle"] == [
@@ -250,10 +245,7 @@ class TestExportAPIManifestCommand:
         call_command("export_api_manifest", stdout=output)
 
         assert loaded == [True]
-        assert (
-            json.loads(output.getvalue())["routes"][0]["logical_endpoint"]
-            == "command"
-        )
+        assert json.loads(output.getvalue())["routes"][0]["logical_endpoint"] == "command"
 
     def test_command_writes_to_explicit_output_path(self, tmp_path, monkeypatch):
         registry.register(
