@@ -40,10 +40,29 @@ This file records observed repository-specific availability. It does not change 
 | Operation | Observed state | Scope |
 |---|---|---|
 | Add/remove Issue labels | `SUPPORTED_CONNECTOR_DIRECT` | The connected GitHub integration exposes add/remove Issue-label operations. Use existing labels and verify read-back. |
-| Create repository label definition | `UNVERIFIED` | Opt-in `label-create.yml` is pinned to template blob `5eb8a2fa965ae098bf2c853c3fe6ca3b65918e9a` and validator commit `d3892bb26d1ade4aa2341bf74c5e965799ab0b94`; no end-to-end label-create run/read-back has yet been recorded. |
+| Create repository label definition | `AVAILABLE_VERIFIED` | Dedicated label-only Gateway workflow completed an exact end-to-end create and API read-back. Evidence below. |
 | Workflow dispatch | `NOT_AVAILABLE_IN_CONNECTED_INTEGRATION` | The current connected integration exposes no workflow-dispatch action. Standard Gateway task-v1 has no `actions: write`; a workflow's `workflow_dispatch` trigger does not grant the Agent dispatch access. |
 | Branch deletion | `LIMITED_AUTOMATED_CLEANUP` | Existing `.github/workflows/branch-cleanup.yml` deletes same-repository branches only when their PR is closed and no open PR still uses them; it also runs on main pushes, a weekly schedule, and manual dispatch. The connected integration does not expose arbitrary branch deletion or workflow dispatch. Do not delete arbitrary branches through task-v1. |
 | PyPI/GitHub release | `RELEASE_BLOCKED_TAG_PROTECTION` | `make release` is a local interactive entry point and is not safe to invoke from task-v1. Existing `publish.yml` publishes only after a `v*` tag push. The active release-tag ruleset currently has a RepositoryRole bypass actor; the required independent `release-approval` Environment and separate Release App were not verified. The canonical privileged release template is not installed. No Agent release is enabled. |
+
+
+## Verified Gateway label-create smoke test
+
+- Capability: `label.create` through the dedicated `.github/workflows/repository-operations.yml` label-only profile.
+- Target main SHA: `63be5174e4f02cf16a0f32bdbee769e29eaf70ed`.
+- Gateway template: `templates/label-create.yml`, blob SHA `5eb8a2fa965ae098bf2c853c3fe6ca3b65918e9a`.
+- Pinned validator source: `mojtaba-arvin/github-agent-gateway@d3892bb26d1ade4aa2341bf74c5e965799ab0b94`.
+- Trusted actor ID: `6056661`.
+- Request ID: `label-smoke-20261207-001`.
+- Request Issue: [#338](https://github.com/mojtaba-arvin/django-api-versioning/issues/338).
+- Workflow run: [#47747617629](https://github.com/mojtaba-arvin/django-api-versioning/actions/runs/47747617629), overall conclusion `success`.
+- Preview job: `Validate and preview repository operation` — success.
+- Apply job: `Create one repository label` — success.
+- Apply token permissions observed in runner log: `contents: read`, `issues: write` (plus GitHub's implicit `metadata: read`). No Actions, contents-write, pull-request-write, App credential, PAT, or secret.
+- Created label read-back: `gateway-smoke-test-20261207`, color `1D76DB`, description `Verified Gateway label-create smoke test`; GitHub label ID `13372310242`.
+- Audit comment: [#7471524955](https://github.com/mojtaba-arvin/django-api-versioning/issues/338#issuecomment-7471524955), status `created`.
+- Existing task-v1 `inspect`/`test`/`build` policy and workflow remain unchanged.
+- The smoke-test label is intentionally retained as evidence; this capability has no update/delete operation.
 
 ## Existing workflows retained
 
