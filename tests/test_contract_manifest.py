@@ -1,11 +1,10 @@
 import json
 from pathlib import Path
-from types import ModuleType
-
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.urls import path, re_path
+from io import StringIO
+from django.urls import re_path
 
 from django_api_versioning import build_api_contract_manifest
 from django_api_versioning.management.commands import export_api_manifest
@@ -132,15 +131,17 @@ def test_manifest_accepts_isolated_registry_instances(version_range):
 
 def test_manifest_defaults_to_the_package_registry(version_range):
     registry.clear()
-    registry.register(
-        "api/v1/default/",
-        _view,
-        source_version=1,
-        route_version=1,
-        logical_endpoint="default",
-    )
-
-    assert build_api_contract_manifest()["routes"][0]["logical_endpoint"] == "default"
+    try:
+        registry.register(
+            "api/v1/default/",
+            _view,
+            source_version=1,
+            route_version=1,
+            logical_endpoint="default",
+        )
+        assert build_api_contract_manifest()["routes"][0]["logical_endpoint"] == "default"
+    finally:
+        registry.clear()
 
 
 def test_manifest_rejects_non_registry_argument():
@@ -200,16 +201,16 @@ class TestExportAPIManifestCommand:
             "_load_root_urlconf",
             lambda: loaded.append(True),
         )
-        output = []
+        output = StringIO()
 
         with pytest.raises(CommandError, match="No API contract data registered"):
-            call_command("export_api_manifest", stdout=_ListWriter(output))
+            call_command("export_api_manifest", stdout=output)
 
         assert loaded == [True]
 
     def test_command_allows_explicit_empty_manifest(self, monkeypatch):
         monkeypatch.setattr(export_api_manifest, "_load_root_urlconf", lambda: None)
-        output = _ListWriter([])
+        output = StringIO()
 
         call_command(
             "export_api_manifest",
@@ -237,12 +238,12 @@ class TestExportAPIManifestCommand:
             "_load_root_urlconf",
             lambda: loaded.append(True),
         )
-        output = _ListWriter([])
+        output = StringIO()
 
         call_command("export_api_manifest", stdout=output)
 
         assert loaded == [True]
-        assert json.loads(output.value)["routes"][0]["logical_endpoint"] == "command"
+        assert json.loads(output.getvalue())["routes"][0]["logical_endpoint"] == "command"
 
     def test_command_writes_only_to_explicit_output_path(
         self, tmp_path, monkeypatch
@@ -267,7 +268,7 @@ class TestExportAPIManifestCommand:
         assert json.loads(destination.read_text(encoding="utf-8"))["routes"][0][
             "logical_endpoint"
         ] == "file"
-        assert "written to" in output.value
+        assert "written to" in output.getvalue()
         assert destination.read_text(encoding="utf-8").endswith("\n")
 
 
