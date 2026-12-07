@@ -367,7 +367,7 @@ Prints the registered logical route matrix and warns about gaps within an endpoi
 
 ### `export_api_manifest`
 
-Exports the deterministic routing and endpoint-lifecycle contract as JSON. It writes to stdout by default; use `--output` for an explicit file path and `--allow-empty` only when an empty registry is intentional. See the [API contract manifest v1 reference](api-contract-manifest.md).
+Exports the deterministic routing and endpoint-lifecycle contract as JSON. It writes to stdout by default; use `--output` for an explicit file path and `--allow-empty` only when an empty registry is intentional. See the [API contract manifest v1 reference](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/docs/reference/api-contract-manifest.md).
 
 ### `migrate_endpoints`
 
