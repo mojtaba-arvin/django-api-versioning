@@ -12,6 +12,7 @@ import pytest
 import django_api_versioning
 from django_api_versioning import (
     UrlRegistry,
+    build_api_contract_manifest,
     api_reverse,
     decorators,
     endpoint,
@@ -87,6 +88,7 @@ def test_package_root_exports_the_complete_stable_public_api():
         "ver_range",
         "api_reverse",
         "UrlRegistry",
+        "build_api_contract_manifest",
     ]
 
     assert django_api_versioning.__all__ == expected
@@ -104,6 +106,7 @@ def test_package_root_exports_the_complete_stable_public_api():
     assert django_api_versioning.ver_range is decorators.ver_range is ver_range
     assert django_api_versioning.api_reverse is reverse.api_reverse is api_reverse
     assert django_api_versioning.UrlRegistry is UrlRegistry
+    assert django_api_versioning.build_api_contract_manifest is build_api_contract_manifest
 
 
 def test_categorized_module_imports_are_available_and_internal_paths_are_excluded():
@@ -174,6 +177,7 @@ assert django_api_versioning.__all__ == [
     "ver_range",
     "api_reverse",
     "UrlRegistry",
+    "build_api_contract_manifest",
 ]
 assert registry is not None
 assert "django_api_versioning.routers" not in sys.modules

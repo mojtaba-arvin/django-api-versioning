@@ -10,6 +10,40 @@ pip install django-api-versioning
 
 Requires Python `>=3.10` and Django `>=4.2`. Django REST Framework is optional; ViewSet projects must install a DRF release compatible with their Django version (3.17.2 for Django 4.2, 3.18.3 for Django 5.2/6.0/6.1). The configured compatibility environments are defined in [`tox.ini`](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/tox.ini); check [commit-specific workflow runs](https://github.com/mojtaba-arvin/django-api-versioning/actions/workflows/compatibility.yml) for actual results. The matrix does not cover every possible Python/Django combination.
 
+## Machine-readable API contract manifest
+
+The package can export a deterministic, protocol-neutral JSON projection of the committed route registry. It is intended for CI, repository review, automation, and agent consumption. The manifest format has its own version and is independent of both API versions and the package release version.
+
+Export the default registry after the command loads the project's root URLconf and imports endpoint modules:
+
+~~~bash title="terminal"
+python manage.py export_api_manifest
+python manage.py export_api_manifest --output build/api-contract-manifest.json
+~~~
+
+The command writes JSON to stdout by default. It fails when the registry is empty; use `--allow-empty` only when an empty manifest is intentional. An existing output file is not replaced unless `--overwrite` is explicitly supplied. This command never updates a reviewed snapshot or CI baseline implicitly.
+
+The public Python API can also project an explicitly selected registry:
+
+~~~python title="application code"
+from django_api_versioning import build_api_contract_manifest
+
+manifest = build_api_contract_manifest()
+# Or use an isolated registry:
+manifest = build_api_contract_manifest(registry=my_registry)
+~~~
+
+Manifest v1 contains:
+
+- The configured minimum and maximum API version range.
+- Active and explicitly removed route records, including logical endpoint (nullable), route pattern, path/regex kind, concrete version (nullable), and source version (nullable).
+- Explicit lifecycle declarations, including method/action scope and UTC-normalized deprecation and sunset instants.
+- Removal boundaries, including declarations made before a matching route exists.
+
+The projection reads one immutable `UrlRegistry` snapshot. Its output is deterministically ordered and contains no callback names, Python import paths, source locations, router-owner identity, registry generation, or generation timestamp. Unversioned versions and absent optional values are represented as JSON `null`.
+
+The normative [Manifest v1 JSON Schema](../schemas/api-contract-manifest-v1.schema.json) defines the exact shape. The manifest is not OpenAPI: use the consumer application's per-version OpenAPI documents for request/response representation, and request-level application tests for authorization, tenant isolation, side effects, error semantics, and business behavior. A matching manifest does not prove semantic backward compatibility.
+
 ## Settings
 
 | Setting | Default | Description |
