@@ -379,11 +379,24 @@ def assert_api_contract_manifest_snapshot(
         "lifecycle",
         "removal_boundaries",
     }
-    if not isinstance(expected, dict) or not required.issubset(expected):
+    if (
+        not isinstance(expected, dict)
+        or not required.issubset(expected)
+        or not isinstance(expected.get("api_version_range"), dict)
+        or any(
+            not isinstance(expected.get(field), list)
+            for field in ("routes", "lifecycle", "removal_boundaries")
+        )
+        or any(
+            not isinstance(record, dict)
+            for field in ("routes", "lifecycle", "removal_boundaries")
+            for record in expected.get(field, [])
+        )
+    ):
         raise ContractSnapshotError(
             "API contract manifest snapshot must be a JSON object containing "
-            "manifest_format_version, api_version_range, routes, lifecycle, "
-            "and removal_boundaries."
+            "manifest_format_version, an api_version_range object, and routes, "
+            "lifecycle, and removal_boundaries arrays of objects."
         )
 
     if current != expected:
