@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 os.environ.setdefault(
     "DJANGO_SETTINGS_MODULE", "integration_test_project.project.settings"
 )
@@ -19,7 +22,6 @@ from django.urls import re_path
 from django_api_versioning.registry import UrlRegistry
 from django_api_versioning.testing import assert_api_contract_manifest_snapshot
 
-ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "tests" / "fixtures" / "api-contract-manifest-v1.json"
 
 
