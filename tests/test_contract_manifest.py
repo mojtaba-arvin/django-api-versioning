@@ -308,7 +308,6 @@ def test_export_command_loads_root_urlconf_before_projecting_registry(
     assert loaded == [True]
 
 
-
 def test_manifest_projects_drf_router_inheritance_without_owner_metadata(monkeypatch):
     from django_api_versioning.routers import VersionedRouter
     from django_api_versioning.settings import api_settings
