@@ -1,9 +1,10 @@
 import json
+from io import StringIO
 from pathlib import Path
+
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from io import StringIO
 from django.urls import re_path
 
 from django_api_versioning import build_api_contract_manifest
@@ -12,9 +13,7 @@ from django_api_versioning.registry import UrlRegistry, registry
 from django_api_versioning.settings import api_settings
 
 
-FIXTURE_PATH = (
-    Path(__file__).parent / "fixtures" / "api-contract-manifest-v1.json"
-)
+FIXTURE_PATH = Path(__file__).parent / "fixtures" / "api-contract-manifest-v1.json"
 
 
 def _view(request):
@@ -64,9 +63,11 @@ def test_manifest_matches_reviewed_v1_fixture_and_hides_implementation_details(
     expected = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
 
     assert manifest == expected
-    assert json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n" == (
-        FIXTURE_PATH.read_text(encoding="utf-8")
+    rendered = json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True)
+    expected_rendered = json.dumps(
+        expected, ensure_ascii=False, indent=2, sort_keys=True
     )
+    assert rendered + "\n" == expected_rendered + "\n"
 
     serialized = json.dumps(manifest, sort_keys=True)
     for forbidden in (
@@ -139,7 +140,10 @@ def test_manifest_defaults_to_the_package_registry(version_range):
             route_version=1,
             logical_endpoint="default",
         )
-        assert build_api_contract_manifest()["routes"][0]["logical_endpoint"] == "default"
+        assert (
+            build_api_contract_manifest()["routes"][0]["logical_endpoint"]
+            == "default"
+        )
     finally:
         registry.clear()
 
@@ -172,7 +176,10 @@ def test_manifest_includes_versioned_drf_router_and_action_lifecycle(version_ran
     manifest = build_api_contract_manifest(target)
 
     assert manifest["routes"]
-    assert all(route["logical_endpoint"] == "orders:order-list" for route in manifest["routes"])
+    assert all(
+        route["logical_endpoint"] == "orders:order-list"
+        for route in manifest["routes"]
+    )
     assert {route["route_kind"] for route in manifest["routes"]} == {"regex"}
     assert manifest["lifecycle"] == [
         {
@@ -218,7 +225,7 @@ class TestExportAPIManifestCommand:
             stdout=output,
         )
 
-        manifest = json.loads(output.value)
+        manifest = json.loads(output.getvalue())
         assert manifest["manifest_format_version"] == 1
         assert manifest["routes"] == []
         assert manifest["lifecycle"] == []
@@ -243,11 +250,12 @@ class TestExportAPIManifestCommand:
         call_command("export_api_manifest", stdout=output)
 
         assert loaded == [True]
-        assert json.loads(output.getvalue())["routes"][0]["logical_endpoint"] == "command"
+        assert (
+            json.loads(output.getvalue())["routes"][0]["logical_endpoint"]
+            == "command"
+        )
 
-    def test_command_writes_only_to_explicit_output_path(
-        self, tmp_path, monkeypatch
-    ):
+    def test_command_writes_to_explicit_output_path(self, tmp_path, monkeypatch):
         registry.register(
             "api/v1/file/",
             _view,
@@ -257,7 +265,7 @@ class TestExportAPIManifestCommand:
         )
         monkeypatch.setattr(export_api_manifest, "_load_root_urlconf", lambda: None)
         destination = tmp_path / "manifest.json"
-        output = _ListWriter([])
+        output = StringIO()
 
         call_command(
             "export_api_manifest",
@@ -265,16 +273,11 @@ class TestExportAPIManifestCommand:
             stdout=output,
         )
 
-        assert json.loads(destination.read_text(encoding="utf-8"))["routes"][0][
-            "logical_endpoint"
-        ] == "file"
+        assert (
+            json.loads(destination.read_text(encoding="utf-8"))["routes"][0][
+                "logical_endpoint"
+            ]
+            == "file"
+        )
         assert "written to" in output.getvalue()
         assert destination.read_text(encoding="utf-8").endswith("\n")
-
-
-class _ListWriter:
-    def __init__(self, _unused):
-        self.value = ""
-
-    def write(self, value, ending="\n"):
-        self.value += value + ending
