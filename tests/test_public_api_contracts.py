@@ -106,6 +106,7 @@ def test_package_root_exports_the_complete_stable_public_api():
     assert django_api_versioning.ver_range is decorators.ver_range is ver_range
     assert django_api_versioning.api_reverse is reverse.api_reverse is api_reverse
     assert django_api_versioning.UrlRegistry is UrlRegistry
+    assert django_api_versioning.build_api_contract_manifest is build_api_contract_manifest
 
 
 def test_categorized_module_imports_are_available_and_internal_paths_are_excluded():
