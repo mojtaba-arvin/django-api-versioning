@@ -139,7 +139,9 @@ def test_manifest_defaults_to_the_package_registry(version_range):
             route_version=1,
             logical_endpoint="default",
         )
-        assert build_api_contract_manifest()["routes"][0]["logical_endpoint"] == "default"
+        assert (
+            build_api_contract_manifest()["routes"][0]["logical_endpoint"] == "default"
+        )
     finally:
         registry.clear()
 
@@ -261,7 +263,9 @@ class TestExportAPIManifestCommand:
         call_command("export_api_manifest", stdout=output)
 
         assert loaded == [True]
-        assert json.loads(output.getvalue())["routes"][0]["logical_endpoint"] == "command"
+        assert (
+            json.loads(output.getvalue())["routes"][0]["logical_endpoint"] == "command"
+        )
 
     def test_command_writes_to_explicit_output_path(self, tmp_path, monkeypatch):
         registry.register(
