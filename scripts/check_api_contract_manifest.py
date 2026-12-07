@@ -14,10 +14,10 @@ import django  # noqa: E402
 
 django.setup()
 
-from django.test import override_settings  # noqa: E402
 from django.urls import re_path  # noqa: E402
 
 from django_api_versioning.registry import UrlRegistry  # noqa: E402
+from django_api_versioning.settings import api_settings  # noqa: E402
 from django_api_versioning.testing import (  # noqa: E402
     assert_api_contract_manifest_snapshot,
 )
@@ -30,6 +30,10 @@ def _view(request):
 
 
 def main() -> None:
+    # Pin this fixture to the committed manifest's reviewed API range.
+    api_settings.API_MIN_VERSION = 1
+    api_settings.API_MAX_VERSION = 3
+
     registry = UrlRegistry()
     registry.register(
         "api/v1/orders/",
@@ -60,12 +64,11 @@ def main() -> None:
     )
     registry.remove("never-registered", 3)
 
-    with override_settings(API_MIN_VERSION=1, API_MAX_VERSION=3):
-        assert_api_contract_manifest_snapshot(
-            SNAPSHOT,
-            registry=registry,
-            strict=True,
-        )
+    assert_api_contract_manifest_snapshot(
+        SNAPSHOT,
+        registry=registry,
+        strict=True,
+    )
 
 
 if __name__ == "__main__":
