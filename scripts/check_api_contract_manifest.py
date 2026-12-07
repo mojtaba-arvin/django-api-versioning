@@ -1,0 +1,70 @@
+"""Check the committed API manifest baseline against a deterministic integration registry."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+os.environ.setdefault(
+    "DJANGO_SETTINGS_MODULE", "integration_test_project.project.settings"
+)
+
+import django
+
+django.setup()
+
+from django.test import override_settings
+from django.urls import re_path
+
+from django_api_versioning.registry import UrlRegistry
+from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+ROOT = Path(__file__).resolve().parents[1]
+SNAPSHOT = ROOT / "tests" / "fixtures" / "api-contract-manifest-v1.json"
+
+
+def _view(request):
+    return None
+
+
+def main() -> None:
+    registry = UrlRegistry()
+    registry.register(
+        "api/v1/orders/",
+        _view,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="orders",
+    )
+    registry.register(
+        "api/v2/orders/",
+        _view,
+        source_version=1,
+        route_version=2,
+        logical_endpoint="orders",
+    )
+    registry.remove("orders", 2)
+    registry.register("health/", _view, logical_endpoint="health")
+    registry.register_urlpattern(
+        re_path(r"^regex/(?P<pk>[0-9]+)/$", _view),
+        logical_endpoint="regex-items",
+    )
+    registry.register_endpoint_lifecycle(
+        "orders",
+        1,
+        method=" get ",
+        deprecated_at="2026-01-02T03:04:05+03:30",
+        sunset="2026-12-01T00:00:00Z",
+    )
+    registry.remove("never-registered", 3)
+
+    with override_settings(API_MIN_VERSION=1, API_MAX_VERSION=3):
+        assert_api_contract_manifest_snapshot(
+            SNAPSHOT,
+            registry=registry,
+            strict=True,
+        )
+
+
+if __name__ == "__main__":
+    main()
