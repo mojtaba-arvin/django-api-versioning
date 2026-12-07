@@ -257,6 +257,7 @@ def test_export_command_rejects_overwrite_without_output(clean_default_registry)
     with pytest.raises(CommandError, match="--overwrite requires --output"):
         call_command("export_api_manifest", overwrite=True)
 
+
 def test_manifest_v1_schema_and_fixture_define_the_same_public_shape():
     root = Path(__file__).parent
     schema = json.loads(
