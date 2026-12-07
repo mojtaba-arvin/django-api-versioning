@@ -440,16 +440,16 @@ def test_api_manifest_snapshot_diff_reports_added_and_removed_lifecycle_records(
         snapshot, registry=current, update=True, strict=False
     )
     with pytest.raises(ContractSnapshotError) as removed_error:
-        assert_api_contract_manifest_snapshot(
-            snapshot, registry=reviewed, strict=True
-        )
+        assert_api_contract_manifest_snapshot(snapshot, registry=reviewed, strict=True)
     assert "- lifecycle endpoint='orders' v1 method='GET'" in str(removed_error.value)
 
 
 def test_api_manifest_snapshot_wraps_invalid_registry_type(tmp_path):
     from django_api_versioning.testing import assert_api_contract_manifest_snapshot
 
-    with pytest.raises(ContractSnapshotError, match="Cannot build API contract manifest"):
+    with pytest.raises(
+        ContractSnapshotError, match="Cannot build API contract manifest"
+    ):
         assert_api_contract_manifest_snapshot(
             tmp_path / "manifest.json", registry=object(), strict=False
         )
