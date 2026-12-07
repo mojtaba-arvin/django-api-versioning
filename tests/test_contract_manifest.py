@@ -6,8 +6,11 @@ import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.urls import re_path
+from rest_framework import viewsets
+from rest_framework.response import Response
 
 from django_api_versioning import UrlRegistry, build_api_contract_manifest
+from django_api_versioning.exceptions import VersioningError
 from django_api_versioning.management.commands import (
     export_api_manifest as export_module,
 )
@@ -303,3 +306,49 @@ def test_export_command_loads_root_urlconf_before_projecting_registry(
     call_command("export_api_manifest", stdout=StringIO())
 
     assert loaded == [True]
+
+
+
+def test_manifest_projects_drf_router_inheritance_without_owner_metadata(monkeypatch):
+    from django_api_versioning.routers import VersionedRouter
+    from django_api_versioning.settings import api_settings
+
+    monkeypatch.setattr(api_settings, "API_MAX_VERSION", 2)
+    route_registry = UrlRegistry()
+
+    class ItemsViewSet(viewsets.ViewSet):
+        def list(self, request):
+            return Response([])
+
+    router = VersionedRouter(use_regex_path=False, registry=route_registry)
+    router.register("items", ItemsViewSet, version=1, basename="items")
+
+    manifest = build_api_contract_manifest(route_registry)
+    list_routes = [
+        item for item in manifest["routes"]
+        if item["logical_endpoint"] == "items:items-list"
+    ]
+
+    assert {item["version"] for item in list_routes} == {1, 2}
+    assert all(item["route_kind"] == "path" for item in list_routes)
+    assert all("owner" not in item for item in manifest["routes"])
+
+
+def test_manifest_projection_preserves_router_state_after_owner_collision():
+    from django_api_versioning.routers import VersionedRouter
+
+    route_registry = UrlRegistry()
+
+    class ItemsViewSet(viewsets.ViewSet):
+        def list(self, request):
+            return Response([])
+
+    first = VersionedRouter(use_regex_path=False, registry=route_registry)
+    first.register("shared", ItemsViewSet, version=1, basename="shared")
+    before = build_api_contract_manifest(route_registry)
+
+    second = VersionedRouter(use_regex_path=False, registry=route_registry)
+    with pytest.raises(VersioningError, match="another VersionedRouter"):
+        second.register("shared", ItemsViewSet, version=1, basename="shared")
+
+    assert build_api_contract_manifest(route_registry) == before
