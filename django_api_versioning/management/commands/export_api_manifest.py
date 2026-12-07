@@ -37,12 +37,15 @@ class Command(BaseCommand):
                 "Use --allow-empty only when an empty manifest is intentional."
             )
 
-        rendered = json.dumps(
-            manifest,
-            ensure_ascii=False,
-            indent=2,
-            sort_keys=True,
-        ) + "\n"
+        rendered = (
+            json.dumps(
+                manifest,
+                ensure_ascii=False,
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n"
+        )
 
         output = options.get("output")
         if output:
