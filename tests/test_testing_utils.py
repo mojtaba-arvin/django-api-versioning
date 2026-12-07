@@ -357,3 +357,111 @@ def test_api_manifest_snapshot_non_strict_check_does_not_create_missing_baseline
         snapshot, registry=_manifest_registry(), strict=False
     )
     assert not snapshot.exists()
+
+
+def _route_only_manifest_registry():
+    from django_api_versioning.registry import UrlRegistry
+
+    target = UrlRegistry()
+    target.register(
+        "api/v1/orders/",
+        lambda request: None,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="orders",
+    )
+    return target
+
+
+def test_api_manifest_snapshot_diff_reports_format_and_api_range_changes(tmp_path):
+    from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+    target = _manifest_registry()
+    snapshot = tmp_path / "manifest.json"
+    assert_api_contract_manifest_snapshot(
+        snapshot, registry=target, update=True, strict=False
+    )
+    expected = json.loads(snapshot.read_text(encoding="utf-8"))
+    expected["manifest_format_version"] = 0
+    expected["api_version_range"]["maximum"] = 99
+    snapshot.write_text(json.dumps(expected), encoding="utf-8")
+
+    with pytest.raises(ContractSnapshotError) as error:
+        assert_api_contract_manifest_snapshot(snapshot, registry=target, strict=True)
+
+    message = str(error.value)
+    assert "manifest format: 0 -> 1" in message
+    assert "api version range:" in message
+
+
+def test_api_manifest_snapshot_diff_reports_added_and_removed_routes(tmp_path):
+    from django_api_versioning.registry import UrlRegistry
+    from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+    snapshot = tmp_path / "manifest.json"
+    baseline = _route_only_manifest_registry()
+    current = UrlRegistry()
+    current.register(
+        "api/v2/invoices/",
+        lambda request: None,
+        source_version=2,
+        route_version=2,
+        logical_endpoint="invoices",
+    )
+    assert_api_contract_manifest_snapshot(
+        snapshot, registry=baseline, update=True, strict=False
+    )
+
+    with pytest.raises(ContractSnapshotError) as error:
+        assert_api_contract_manifest_snapshot(snapshot, registry=current, strict=True)
+
+    message = str(error.value)
+    assert "+ route 'api/v2/invoices/' (v2, endpoint='invoices', kind=path)" in message
+    assert "- route 'api/v1/orders/' (v1, endpoint='orders', kind=path)" in message
+
+
+def test_api_manifest_snapshot_diff_reports_added_and_removed_lifecycle_records(
+    tmp_path,
+):
+    from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+    snapshot = tmp_path / "manifest.json"
+    reviewed = _route_only_manifest_registry()
+    current = _manifest_registry()
+    assert_api_contract_manifest_snapshot(
+        snapshot, registry=reviewed, update=True, strict=False
+    )
+
+    with pytest.raises(ContractSnapshotError) as added_error:
+        assert_api_contract_manifest_snapshot(snapshot, registry=current, strict=True)
+    assert "+ lifecycle endpoint='orders' v1 method='GET'" in str(added_error.value)
+
+    assert_api_contract_manifest_snapshot(
+        snapshot, registry=current, update=True, strict=False
+    )
+    with pytest.raises(ContractSnapshotError) as removed_error:
+        assert_api_contract_manifest_snapshot(
+            snapshot, registry=reviewed, strict=True
+        )
+    assert "- lifecycle endpoint='orders' v1 method='GET'" in str(removed_error.value)
+
+
+def test_api_manifest_snapshot_wraps_invalid_registry_type(tmp_path):
+    from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+    with pytest.raises(ContractSnapshotError, match="Cannot build API contract manifest"):
+        assert_api_contract_manifest_snapshot(
+            tmp_path / "manifest.json", registry=object(), strict=False
+        )
+
+
+def test_api_manifest_snapshot_wraps_baseline_write_errors(tmp_path):
+    from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+    destination = tmp_path / "existing-directory"
+    destination.mkdir()
+
+    with pytest.raises(ContractSnapshotError, match="Could not write API contract"):
+        assert_api_contract_manifest_snapshot(
+            destination, registry=_manifest_registry(), update=True, strict=False
+        )
