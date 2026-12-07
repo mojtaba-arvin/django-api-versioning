@@ -1,0 +1,279 @@
+import json
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.urls import path, re_path
+
+from django_api_versioning import build_api_contract_manifest
+from django_api_versioning.management.commands import export_api_manifest
+from django_api_versioning.registry import UrlRegistry, registry
+from django_api_versioning.settings import api_settings
+
+
+FIXTURE_PATH = (
+    Path(__file__).parent / "fixtures" / "api-contract-manifest-v1.json"
+)
+
+
+def _view(request):
+    return None
+
+
+@pytest.fixture
+def version_range(monkeypatch):
+    monkeypatch.setattr(api_settings, "API_MIN_VERSION", 1)
+    monkeypatch.setattr(api_settings, "API_MAX_VERSION", 3)
+
+
+def test_manifest_matches_reviewed_v1_fixture_and_hides_implementation_details(
+    version_range,
+):
+    target = UrlRegistry()
+    target.register(
+        "api/v1/orders/",
+        _view,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="orders",
+    )
+    target.register(
+        "api/v2/orders/",
+        _view,
+        source_version=1,
+        route_version=2,
+        logical_endpoint="orders",
+    )
+    target.remove("orders", 2)
+    target.register("health/", _view, logical_endpoint="health")
+    target.register_urlpattern(
+        re_path(r"^regex/(?P<pk>[0-9]+)/$", _view),
+        logical_endpoint="regex-items",
+    )
+    target.register_endpoint_lifecycle(
+        "orders",
+        1,
+        method=" get ",
+        deprecated_at="2026-01-02T03:04:05+03:30",
+        sunset="2026-12-01T00:00:00Z",
+    )
+    target.remove("never-registered", 3)
+
+    manifest = build_api_contract_manifest(target)
+    expected = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+
+    assert manifest == expected
+    assert json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n" == (
+        FIXTURE_PATH.read_text(encoding="utf-8")
+    )
+
+    serialized = json.dumps(manifest, sort_keys=True)
+    for forbidden in (
+        "_view",
+        "tests.",
+        "source_location",
+        "implementation",
+        "owner",
+        "generation",
+        "timestamp",
+    ):
+        assert forbidden not in serialized
+
+
+def test_manifest_is_deterministic_and_does_not_mutate_registry_snapshot(
+    version_range,
+):
+    target = UrlRegistry()
+    target.register(
+        "api/v1/items/",
+        _view,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="items",
+    )
+    snapshot = target.current_snapshot
+
+    first = build_api_contract_manifest(target)
+    second = build_api_contract_manifest(target)
+
+    assert first == second
+    assert target.current_snapshot is snapshot
+
+
+def test_manifest_accepts_isolated_registry_instances(version_range):
+    first = UrlRegistry()
+    second = UrlRegistry()
+    first.register(
+        "api/v1/first/",
+        _view,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="first",
+    )
+    second.register(
+        "api/v1/second/",
+        _view,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="second",
+    )
+
+    assert {
+        item["logical_endpoint"]
+        for item in build_api_contract_manifest(first)["routes"]
+    } == {"first"}
+    assert {
+        item["logical_endpoint"]
+        for item in build_api_contract_manifest(second)["routes"]
+    } == {"second"}
+
+
+def test_manifest_defaults_to_the_package_registry(version_range):
+    registry.clear()
+    registry.register(
+        "api/v1/default/",
+        _view,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="default",
+    )
+
+    assert build_api_contract_manifest()["routes"][0]["logical_endpoint"] == "default"
+
+
+def test_manifest_rejects_non_registry_argument():
+    with pytest.raises(TypeError, match="UrlRegistry instance"):
+        build_api_contract_manifest(object())
+
+
+def test_manifest_includes_versioned_drf_router_and_action_lifecycle(version_range):
+    from rest_framework import viewsets
+
+    from django_api_versioning.routers import VersionedRouter
+
+    class OrdersViewSet(viewsets.ViewSet):
+        def list(self, request):
+            return None
+
+    target = UrlRegistry()
+    router = VersionedRouter(registry=target)
+    router.register("orders", OrdersViewSet, version=1, basename="order")
+    router.set_lifecycle(
+        "orders",
+        "order-list",
+        version=1,
+        action="list",
+        deprecated_at="2026-02-01T00:00:00Z",
+    )
+
+    manifest = build_api_contract_manifest(target)
+
+    assert manifest["routes"]
+    assert all(route["logical_endpoint"] == "orders:order-list" for route in manifest["routes"])
+    assert {route["route_kind"] for route in manifest["routes"]} == {"regex"}
+    assert manifest["lifecycle"] == [
+        {
+            "logical_endpoint": "orders:order-list",
+            "version": 1,
+            "method": None,
+            "action": "list",
+            "deprecated_at": "2026-02-01T00:00:00Z",
+            "sunset": None,
+        }
+    ]
+    assert "owner" not in json.dumps(manifest, sort_keys=True)
+
+
+class TestExportAPIManifestCommand:
+    def setup_method(self):
+        registry.clear()
+
+    def teardown_method(self):
+        registry.clear()
+
+    def test_command_fails_on_empty_registry_by_default(self, monkeypatch):
+        loaded = []
+        monkeypatch.setattr(
+            export_api_manifest,
+            "_load_root_urlconf",
+            lambda: loaded.append(True),
+        )
+        output = []
+
+        with pytest.raises(CommandError, match="No API contract data registered"):
+            call_command("export_api_manifest", stdout=_ListWriter(output))
+
+        assert loaded == [True]
+
+    def test_command_allows_explicit_empty_manifest(self, monkeypatch):
+        monkeypatch.setattr(export_api_manifest, "_load_root_urlconf", lambda: None)
+        output = _ListWriter([])
+
+        call_command(
+            "export_api_manifest",
+            allow_empty=True,
+            stdout=output,
+        )
+
+        manifest = json.loads(output.value)
+        assert manifest["manifest_format_version"] == 1
+        assert manifest["routes"] == []
+        assert manifest["lifecycle"] == []
+        assert manifest["removal_boundaries"] == []
+
+    def test_command_exports_json_to_stdout_after_loading_urlconf(self, monkeypatch):
+        registry.register(
+            "api/v1/command/",
+            _view,
+            source_version=1,
+            route_version=1,
+            logical_endpoint="command",
+        )
+        loaded = []
+        monkeypatch.setattr(
+            export_api_manifest,
+            "_load_root_urlconf",
+            lambda: loaded.append(True),
+        )
+        output = _ListWriter([])
+
+        call_command("export_api_manifest", stdout=output)
+
+        assert loaded == [True]
+        assert json.loads(output.value)["routes"][0]["logical_endpoint"] == "command"
+
+    def test_command_writes_only_to_explicit_output_path(
+        self, tmp_path, monkeypatch
+    ):
+        registry.register(
+            "api/v1/file/",
+            _view,
+            source_version=1,
+            route_version=1,
+            logical_endpoint="file",
+        )
+        monkeypatch.setattr(export_api_manifest, "_load_root_urlconf", lambda: None)
+        destination = tmp_path / "manifest.json"
+        output = _ListWriter([])
+
+        call_command(
+            "export_api_manifest",
+            output=str(destination),
+            stdout=output,
+        )
+
+        assert json.loads(destination.read_text(encoding="utf-8"))["routes"][0][
+            "logical_endpoint"
+        ] == "file"
+        assert "written to" in output.value
+        assert destination.read_text(encoding="utf-8").endswith("\n")
+
+
+class _ListWriter:
+    def __init__(self, _unused):
+        self.value = ""
+
+    def write(self, value, ending="\n"):
+        self.value += value + ending
