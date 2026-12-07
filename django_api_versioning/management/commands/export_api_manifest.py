@@ -76,6 +76,8 @@ class Command(BaseCommand):
         try:
             path.write_text(serialized, encoding="utf-8")
         except OSError as exc:
-            raise CommandError(f"Could not write API manifest to {path}: {exc}") from exc
+            raise CommandError(
+                f"Could not write API manifest to {path}: {exc}"
+            ) from exc
 
         self.stdout.write(f"API contract manifest written to {path}")
