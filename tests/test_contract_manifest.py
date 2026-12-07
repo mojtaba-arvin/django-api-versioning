@@ -7,7 +7,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.urls import re_path
 
-from django_api_versioning import build_api_contract_manifest
+from django_api_versioning import build_api_contract_manifest, endpoint
 from django_api_versioning.management.commands import export_api_manifest
 from django_api_versioning.registry import UrlRegistry, registry
 from django_api_versioning.settings import api_settings
@@ -149,6 +149,20 @@ def test_manifest_rejects_non_registry_argument():
         build_api_contract_manifest(object())
 
 
+def test_manifest_includes_decorator_inherited_versions(version_range):
+    target = UrlRegistry()
+
+    @endpoint("inherited/", version=1, registry=target)
+    def inherited_view(request):
+        return None
+
+    routes = build_api_contract_manifest(target)["routes"]
+
+    assert {route["version"] for route in routes} == {1, 2, 3}
+    assert {route["source_version"] for route in routes} == {1}
+    assert {route["logical_endpoint"] for route in routes} == {"inherited/"}
+
+
 def test_manifest_includes_versioned_drf_router_and_action_lifecycle(version_range):
     from rest_framework import viewsets
 
@@ -176,6 +190,8 @@ def test_manifest_includes_versioned_drf_router_and_action_lifecycle(version_ran
         route["logical_endpoint"] == "orders:order-list" for route in manifest["routes"]
     )
     assert {route["route_kind"] for route in manifest["routes"]} == {"regex"}
+    assert {route["version"] for route in manifest["routes"]} == {1, 2, 3}
+    assert {route["source_version"] for route in manifest["routes"]} == {1}
     assert manifest["lifecycle"] == [
         {
             "logical_endpoint": "orders:order-list",
