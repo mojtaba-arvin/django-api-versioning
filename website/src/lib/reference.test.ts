@@ -17,6 +17,7 @@ describe('canonical Reference content', () => {
     expect(title).toBe('django-api-versioning reference')
     expect(toc.map((item) => item.text)).toEqual([
       'Installation',
+      'Machine-readable API contract manifest',
       'Settings',
       '@endpoint arguments',
       'URL reversal',
