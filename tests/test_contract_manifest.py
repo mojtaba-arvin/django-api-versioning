@@ -1,5 +1,6 @@
 import json
 from io import StringIO
+from pathlib import Path
 
 import pytest
 from django.core.management import call_command
@@ -255,3 +256,51 @@ def test_export_command_requires_explicit_overwrite_for_existing_file(
 def test_export_command_rejects_overwrite_without_output(clean_default_registry):
     with pytest.raises(CommandError, match="--overwrite requires --output"):
         call_command("export_api_manifest", overwrite=True)
+
+
+
+def test_manifest_v1_schema_and_fixture_define_the_same_public_shape():
+    root = Path(__file__).parent
+    schema = json.loads(
+        (root.parent / "docs" / "schemas" / "api-contract-manifest-v1.schema.json")
+        .read_text(encoding="utf-8")
+    )
+    fixture = json.loads(
+        (root / "fixtures" / "api-contract-manifest-v1.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert schema["properties"]["manifest_format_version"] == {"const": 1}
+    assert set(fixture) == set(schema["required"])
+    assert set(fixture["api_version_range"]) == {"minimum", "maximum"}
+    assert all(
+        set(route) == set(schema["properties"]["routes"]["items"]["required"])
+        for route in fixture["routes"]
+    )
+    assert all(
+        set(record) == set(schema["properties"]["lifecycle"]["items"]["required"])
+        for record in fixture["lifecycle"]
+    )
+
+
+def test_export_command_loads_root_urlconf_before_projecting_registry(
+    clean_default_registry, monkeypatch
+):
+    loaded = []
+
+    def load_urlconf():
+        loaded.append(True)
+
+    monkeypatch.setattr(export_module, "_load_root_urlconf", load_urlconf)
+    registry.register(
+        "api/v1/orders/",
+        _view,
+        source_version=1,
+        route_version=1,
+        logical_endpoint="orders",
+    )
+
+    call_command("export_api_manifest", stdout=StringIO())
+
+    assert loaded == [True]
