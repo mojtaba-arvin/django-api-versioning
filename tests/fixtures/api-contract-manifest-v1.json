@@ -14,20 +14,20 @@
       "state": "active"
     },
     {
-      "logical_endpoint": "orders",
-      "route": "api/v2/orders/",
-      "route_kind": "path",
-      "version": 2,
-      "source_version": 1,
-      "state": "active"
-    },
-    {
       "logical_endpoint": "legacy-orders",
       "route": "api/v1/legacy-orders/",
       "route_kind": "path",
       "version": 1,
       "source_version": 1,
       "state": "removed"
+    },
+    {
+      "logical_endpoint": "orders",
+      "route": "api/v2/orders/",
+      "route_kind": "path",
+      "version": 2,
+      "source_version": 1,
+      "state": "active"
     },
     {
       "logical_endpoint": "search",
