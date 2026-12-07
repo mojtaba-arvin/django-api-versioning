@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "workflows": {},
+  "branch_deletion": {
+    "enabled": false
+  },
+  "label_creation": {
+    "enabled": true
+  }
+}
