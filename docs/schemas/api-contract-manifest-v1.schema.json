@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mojtaba-arvin.github.io/django-api-versioning/schemas/api-contract-manifest-v1.schema.json",
+  "title": "django-api-versioning API Contract Manifest v1",
+  "description": "Deterministic routing and endpoint-lifecycle inventory projected from a committed UrlRegistry snapshot. This is not an OpenAPI document or a semantic compatibility guarantee.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_format_version",
+    "api_version_range",
+    "routes",
+    "lifecycle",
+    "removal_boundaries"
+  ],
+  "properties": {
+    "manifest_format_version": {
+      "const": 1
+    },
+    "api_version_range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minimum",
+        "maximum"
+      ],
+      "properties": {
+        "minimum": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maximum": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "logical_endpoint",
+          "route",
+          "route_kind",
+          "version",
+          "source_version",
+          "state"
+        ],
+        "properties": {
+          "logical_endpoint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "route": {
+            "type": "string"
+          },
+          "route_kind": {
+            "enum": [
+              "path",
+              "regex"
+            ]
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "source_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "state": {
+            "enum": [
+              "active",
+              "removed"
+            ]
+          }
+        }
+      }
+    },
+    "lifecycle": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "logical_endpoint",
+          "version",
+          "method",
+          "action",
+          "deprecated_at",
+          "sunset"
+        ],
+        "properties": {
+          "logical_endpoint": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "action": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deprecated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "sunset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "removal_boundaries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "logical_endpoint",
+          "from_version"
+        ],
+        "properties": {
+          "logical_endpoint": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    }
+  }
+}
