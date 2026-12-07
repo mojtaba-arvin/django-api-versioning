@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 from io import StringIO
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from django.core.management.base import CommandError
 from django.urls import re_path
 
 from django_api_versioning import build_api_contract_manifest, endpoint
+from django_api_versioning.contract_manifest import _format_datetime
 from django_api_versioning.management.commands import export_api_manifest
 from django_api_versioning.registry import UrlRegistry, registry
 from django_api_versioning.settings import api_settings
@@ -80,6 +82,12 @@ def test_manifest_matches_reviewed_v1_fixture_and_hides_implementation_details(
         "timestamp",
     ):
         assert forbidden not in serialized
+
+
+def test_manifest_normalizes_naive_datetimes_as_utc():
+    value = datetime(2026, 1, 2, 3, 4, 5)
+
+    assert _format_datetime(value) == "2026-01-02T03:04:05Z"
 
 
 def test_manifest_is_deterministic_and_does_not_mutate_registry_snapshot(
@@ -307,6 +315,24 @@ class TestExportAPIManifestCommand:
         assert (
             json.loads(output.getvalue())["routes"][0]["logical_endpoint"] == "command"
         )
+
+    def test_command_reports_output_path_errors(self, tmp_path, monkeypatch):
+        registry.register(
+            "api/v1/file-error/",
+            _view,
+            source_version=1,
+            route_version=1,
+            logical_endpoint="file-error",
+        )
+        monkeypatch.setattr(export_api_manifest, "_load_root_urlconf", lambda: None)
+        destination = tmp_path / "missing-parent" / "manifest.json"
+
+        with pytest.raises(CommandError, match="Could not write API contract manifest"):
+            call_command(
+                "export_api_manifest",
+                output=str(destination),
+                stdout=StringIO(),
+            )
 
     def test_command_writes_to_explicit_output_path(self, tmp_path, monkeypatch):
         registry.register(
