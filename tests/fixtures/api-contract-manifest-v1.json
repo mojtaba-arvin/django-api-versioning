@@ -1,0 +1,57 @@
+{
+  "manifest_format_version": 1,
+  "api_version_range": {
+    "minimum": 1,
+    "maximum": 3
+  },
+  "routes": [
+    {
+      "logical_endpoint": "health",
+      "route": "health/",
+      "route_kind": "path",
+      "version": null,
+      "source_version": null,
+      "state": "active"
+    },
+    {
+      "logical_endpoint": "orders",
+      "route": "api/v2/orders/",
+      "route_kind": "path",
+      "version": 2,
+      "source_version": 1,
+      "state": "active"
+    },
+    {
+      "logical_endpoint": "legacy-orders",
+      "route": "api/v1/legacy-orders/",
+      "route_kind": "path",
+      "version": 1,
+      "source_version": 1,
+      "state": "removed"
+    },
+    {
+      "logical_endpoint": "search",
+      "route": "^search/$",
+      "route_kind": "regex",
+      "version": 3,
+      "source_version": 3,
+      "state": "active"
+    }
+  ],
+  "lifecycle": [
+    {
+      "logical_endpoint": "orders",
+      "version": 2,
+      "method": "GET",
+      "action": "list",
+      "deprecated_at": "2026-01-01T00:00:00Z",
+      "sunset": "2026-09-01T00:00:00Z"
+    }
+  ],
+  "removal_boundaries": [
+    {
+      "logical_endpoint": "legacy-orders",
+      "from_version": 1
+    }
+  ]
+}
