@@ -365,6 +365,10 @@ and the [executable consumer contract](https://github.com/mojtaba-arvin/django-a
 
 Prints the registered logical route matrix and warns about gaps within an endpoint's registered span.
 
+### `export_api_manifest`
+
+Exports the deterministic routing and endpoint-lifecycle contract as JSON. It writes to stdout by default; use `--output` for an explicit file path and `--allow-empty` only when an empty registry is intentional. See the [API contract manifest v1 reference](api-contract-manifest.md).
+
 ### `migrate_endpoints`
 
 For projects upgrading from the 0.2.0 `forward`/`backward` decorator flags, the command previews supported source edits by default. Use `--diff` to inspect a deterministic unified diff with file-relative paths and line-level context; neither preview mode modifies files.
