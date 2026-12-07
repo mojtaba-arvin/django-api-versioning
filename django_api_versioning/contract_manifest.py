@@ -3,7 +3,8 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from .registry import UrlRegistry, registry as default_registry
+from .registry import UrlRegistry
+from .registry import registry as default_registry
 from .settings import api_settings
 
 
