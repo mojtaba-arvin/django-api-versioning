@@ -177,6 +177,7 @@ assert django_api_versioning.__all__ == [
     "ver_range",
     "api_reverse",
     "UrlRegistry",
+    "build_api_contract_manifest",
 ]
 assert registry is not None
 assert "django_api_versioning.routers" not in sys.modules
