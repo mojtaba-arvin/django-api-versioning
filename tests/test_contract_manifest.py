@@ -60,7 +60,7 @@ def test_manifest_projects_active_removed_regex_and_unversioned_routes(monkeypat
     manifest = build_api_contract_manifest(route_registry)
 
     assert manifest["manifest_format_version"] == 1
-    assert manifest["api_version_range"] == {"minimum": 1, "maximum": 1}
+    assert manifest["api_version_range"] == {"minimum": 1, "maximum": 2}
     assert {
         (
             item["logical_endpoint"],
