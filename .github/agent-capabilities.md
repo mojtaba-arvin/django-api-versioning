@@ -13,9 +13,9 @@ A successful read does not prove write access. Report exact permission/API failu
 | Operation | Standard capability | Required handling |
 |---|---|---|
 | Add/remove Issue labels | Connector-direct when the integration exposes the label operation and Issues: write is granted | Prefer existing labels; verify the final label set. This changes labels on Issues/PRs, not repository label definitions. |
-| Create a repository label definition | Opt-in Gateway `label.create` repository operation; trusted actor only | One new label per request. Uses `Issues: write` plus `Contents: read` for protected policy checkout. Existing labels are never modified or deleted. No App key, PAT, or task-v1 write permission. |
-| Dispatch a workflow | Not part of Gateway task-v1 | Use only an explicit connector workflow-dispatch action with Actions: write. A `workflow_dispatch` declaration alone does not grant dispatch access. Otherwise report `WORKFLOW_DISPATCH_NOT_AVAILABLE`. |
-| Delete a branch | Not an arbitrary Gateway task | Use an explicit connector branch-delete action if exposed, or a pre-existing reviewed cleanup workflow limited to its documented scope. Re-read branch SHA/protection and open-PR references immediately before deletion. Never delete the default/protected branch or a branch used by an open PR. Otherwise report `BRANCH_DELETE_NOT_AVAILABLE`. |
+| Create a repository label definition | Gateway GH-006 `rest.labels.create` | Uses the Gateway App's scoped Issues: write permission; verifies the created label. Use `rest.labels.update/delete` only when explicitly requested. No target-local workflow or policy is required. |
+| Dispatch a workflow | Gateway GH-001 `workflow.dispatch` | Uses an explicit allowlist, default-branch ref, schema-validated inputs, and exact run correlation. Dispatch acceptance is not workflow success; inspect the correlated run. |
+| Delete a branch | Gateway GH-005 `rest.refs.delete` | Requires exact expected SHA and checks default/protected status, active rulesets, and open-PR references. GitHub's delete-ref API is non-atomic; never delete the default/protected branch or a branch used by an open PR. If an independent target-side reviewer is required, use a separately protected approval workflow rather than assuming trusted-actor authorization is equivalent. |
 | Publish a release | Not part of ordinary Bootstrap/task-v1 | Never execute interactive `make release` through inspect/test/build. Use only the separate privileged Python/PyPI release executor after all independent-approval, tag-protection, exact-source, registry, and read-back gates pass. Otherwise report the exact release blocker. |
 
 Bootstrap persists these boundaries; it does not create connector tools, grant Actions: write, or turn the standard Gateway into a generic GitHub API proxy.
@@ -72,9 +72,17 @@ agent-task:v1
 
 Do not add prose, Markdown fences, shell commands, URLs, actor IDs, or extra fields.
 
-## Optional repository operations
+## Gateway API operations
 
-`label-create.yml` is an opt-in label-only workflow, separate from task-v1. The `label.create` operation is enabled only by `.github/repository-operations-policy.json`, validates a strict `agent-label-create:v1` request, binds the preview to the trusted actor/event/policy/default-branch state, and reads the created label back. The canonical template blob is `5eb8a2fa965ae098bf2c853c3fe6ca3b65918e9a`; its validator source is pinned to immutable Gateway commit `d3892bb26d1ade4aa2341bf74c5e965799ab0b94`. It cannot update/delete labels or run arbitrary API requests. The target policy and workflow are protected by normal PR governance. This dedicated profile contains only preview and label-apply jobs. Preview uses `contents: read` and `issues: read`; apply uses `contents: read` and `issues: write`. It does not include workflow dispatch, branch deletion, `actions: write`, `contents: write`, or a privileged Environment.
+Repository label definitions, allowlisted workflow dispatch, guarded branch deletion, and repository metadata updates are executed through the central Gateway Issue Inbox using `gateway-request:v1`. This repository does not install a target-local `repository-operations.yml` workflow or `.github/repository-operations-policy.json`.
+
+- GH-006: `rest.labels.list/create/update/delete` for repository label definitions.
+- GH-001: `workflow.dispatch` for allowlisted workflows with typed inputs and exact run correlation.
+- GH-005: `rest.refs.delete` with expected-SHA and protection/PR preflight. The delete operation is not an atomic compare-and-delete.
+- GH-012: `rest.repository.metadata.get/update` for description and Topics.
+- GH-019: Environment metadata inspection and guarded deletion of unused Environments; never use it to remove an active approval gate.
+
+The target repository must be included in the Gateway GitHub App installation. The Gateway derives the authenticated actor, scopes the App token to this exact repository, enforces the registered operation's permission set, and publishes a sanitized result. Do not copy a Gateway App key, PAT, installation token, or secret into this repository.
 
 ## Repository metadata administration
 
