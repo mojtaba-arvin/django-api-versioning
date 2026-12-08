@@ -40,29 +40,25 @@ This file records observed repository-specific availability. It does not change 
 | Operation | Observed state | Scope |
 |---|---|---|
 | Add/remove Issue labels | `SUPPORTED_CONNECTOR_DIRECT` | The connected GitHub integration exposes add/remove Issue-label operations. Use existing labels and verify read-back. |
-| Create repository label definition | `AVAILABLE_VERIFIED` | Dedicated label-only Gateway workflow completed an exact end-to-end create and API read-back. Evidence below. |
-| Workflow dispatch | `NOT_AVAILABLE_IN_CONNECTED_INTEGRATION` | The current connected integration exposes no workflow-dispatch action. Standard Gateway task-v1 has no `actions: write`; a workflow's `workflow_dispatch` trigger does not grant the Agent dispatch access. |
-| Branch deletion | `LIMITED_AUTOMATED_CLEANUP` | Existing `.github/workflows/branch-cleanup.yml` deletes same-repository branches only when their PR is closed and no open PR still uses them; it also runs on main pushes, a weekly schedule, and manual dispatch. The connected integration does not expose arbitrary branch deletion or workflow dispatch. Do not delete arbitrary branches through task-v1. |
+| Create repository label definition | `AVAILABLE_VERIFIED` | Central Gateway GH-006 `rest.labels.create` completed against this repository through the Gateway Issue Inbox; the created label was read back from the target repository. No target-local label workflow or policy is used. |
+| Workflow dispatch | `AVAILABLE_VERIFIED_VIA_GATEWAY` | The direct connected integration does not expose workflow dispatch. Use central Gateway GH-001 with Actions: write on the exact target installation, an allowlisted workflow, and run correlation; dispatch acceptance is not workflow success. |
+| Branch deletion | `LIMITED_VIA_GATEWAY` | Central Gateway GH-005 checks expected SHA, default/protected status, active rulesets, and open-PR references. GitHub's delete-ref endpoint is non-atomic; never delete the default/protected branch or a branch used by an open PR. The local branch-cleanup workflow remains a separate closed-PR cleanup path. |
 | PyPI/GitHub release | `RELEASE_BLOCKED_TAG_PROTECTION` | `make release` is a local interactive entry point and is not safe to invoke from task-v1. Existing `publish.yml` publishes only after a `v*` tag push. The active release-tag ruleset currently has a RepositoryRole bypass actor; the required independent `release-approval` Environment and separate Release App were not verified. The canonical privileged release template is not installed. No Agent release is enabled. |
 
 
-## Verified Gateway label-create smoke test
+## Verified central Gateway GH-006 smoke test
 
-- Capability: `label.create` through the dedicated `.github/workflows/repository-operations.yml` label-only profile.
-- Target main SHA: `63be5174e4f02cf16a0f32bdbee769e29eaf70ed`.
-- Gateway template: `templates/label-create.yml`, blob SHA `5eb8a2fa965ae098bf2c853c3fe6ca3b65918e9a`.
-- Pinned validator source: `mojtaba-arvin/github-agent-gateway@d3892bb26d1ade4aa2341bf74c5e965799ab0b94`.
-- Trusted actor ID: `6056661`.
-- Request ID: `label-smoke-20261207-001`.
-- Request Issue: [#338](https://github.com/mojtaba-arvin/django-api-versioning/issues/338).
-- Workflow run: [#47747617629](https://github.com/mojtaba-arvin/django-api-versioning/actions/runs/47747617629), overall conclusion `success`.
-- Preview job: `Validate and preview repository operation` — success.
-- Apply job: `Create one repository label` — success.
-- Apply token permissions observed in runner log: `contents: read`, `issues: write` (plus GitHub's implicit `metadata: read`). No Actions, contents-write, pull-request-write, App credential, PAT, or secret.
-- Created label read-back: `gateway-smoke-test-20261207`, color `1D76DB`, description `Verified Gateway label-create smoke test`; GitHub label ID `13372310242`.
-- Audit comment: [#7471524955](https://github.com/mojtaba-arvin/django-api-versioning/issues/338#issuecomment-7471524955), status `created`.
-- Existing task-v1 `inspect`/`test`/`build` policy and workflow remain unchanged.
-- The smoke-test label is intentionally retained as evidence; this capability has no update/delete operation.
+- Capability: repository label-definition creation through the central Gateway Issue Inbox.
+- Gateway repository: [mojtaba-arvin/github-agent-gateway](https://github.com/mojtaba-arvin/github-agent-gateway).
+- Gateway request Issue: [#494](https://github.com/mojtaba-arvin/github-agent-gateway/issues/494).
+- Request ID: `gateway-20261208-django-label-create-01`.
+- Operation: `rest.labels.create`.
+- Exact target repository: `mojtaba-arvin/django-api-versioning`.
+- Apply workflow run: [#48031454838](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/48031454838), Gateway result `status: ok`.
+- Target read-back: `gateway-gh006-smoke-20261208`, color `1D76DB`, label ID `13389838379`; the public target labels collection returned the same ID, name, color, and description.
+- Authorization: the Gateway derived the authenticated actor from the request Issue and minted the operation's scoped App token with Issues: write for this exact target repository.
+- No target-local label workflow, label-specific request marker, repository-operations policy, PAT, or target-side Gateway credential is part of this flow.
+- Retired local-workflow artifact cleanup: Gateway request [#496](https://github.com/mojtaba-arvin/github-agent-gateway/issues/496), Apply run [#48032007704](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/48032007704), result `ok`; deleted the old `gateway-smoke-test-20261207` label. A fresh labels-list read-back confirms the old label is absent and the new central-Gateway evidence label remains.
 
 ## Existing workflows retained
 
@@ -72,4 +68,4 @@ This file records observed repository-specific availability. It does not change 
 
 ## Security decision
 
-No write permission, secret, PAT, App credential, release workflow, tag bypass, or custom Gateway task type was added. Release automation remains blocked rather than weakening the existing release-tag policy or inventing an approval identity.
+No target-local write permission, secret, PAT, or App credential was added. GH-006 writes are executed only by the central Gateway App with the minimum permission for this target repository. Release automation remains blocked rather than weakening the existing release-tag policy or inventing an approval identity.
