@@ -76,17 +76,22 @@ Do not add prose, Markdown fences, shell commands, URLs, actor IDs, or extra fie
 
 `label-create.yml` is an opt-in label-only workflow, separate from task-v1. The `label.create` operation is enabled only by `.github/repository-operations-policy.json`, validates a strict `agent-label-create:v1` request, binds the preview to the trusted actor/event/policy/default-branch state, and reads the created label back. The canonical template blob is `5eb8a2fa965ae098bf2c853c3fe6ca3b65918e9a`; its validator source is pinned to immutable Gateway commit `d3892bb26d1ade4aa2341bf74c5e965799ab0b94`. It cannot update/delete labels or run arbitrary API requests. The target policy and workflow are protected by normal PR governance. This dedicated profile contains only preview and label-apply jobs. Preview uses `contents: read` and `issues: read`; apply uses `contents: read` and `issues: write`. It does not include workflow dispatch, branch deletion, `actions: write`, `contents: write`, or a privileged Environment.
 
-## Privileged operations
+## Repository metadata administration
 
-The standard task-v1 Gateway remains limited to inspect/test/build. Canonical privileged templates are distributed separately:
-- `metadata-admin.yml`: Description and Topics only, using a single-repository Metadata App token limited to Administration:write and Metadata:read.
-- `python-pypi-release.yml`: the fixed Python/PyPI profile only, using a separate single-repository Release App token limited to Contents:write and Metadata:read; it creates an annotated tag and delegates publication to the existing Trusted Publishing/OIDC workflow.
+Repository description and Topics management use the central GitHub Agent Gateway capability GH-012. This repository does not install a target-local `metadata-admin.yml` workflow and does not need a `metadata-admin` Environment, Metadata App key, sentinel, or target-local privileged secret.
 
-These templates are **not part of the ordinary bootstrap baseline** and must not be installed automatically. Install one only after the owner explicitly requests that capability and the target repository's dedicated GitHub Actions Environment has required independent reviewers, Prevent self-review, and protected-default-branch deployment restrictions. The reviewer identity must be inaccessible to the Agent's connected identity. App installation must be selected-repository-only; private keys and sentinels must exist only as Environment secrets. Tag rulesets must remain protected with no bypass actors.
+- Read metadata with `rest.repository.metadata.get`.
+- Update description and/or the complete Topics list with `rest.repository.metadata.update`.
+- Submit the `gateway-request:v1` envelope to the Gateway repository's Issue Inbox.
+- The Gateway derives the authenticated actor, scopes its App token to this exact target repository, applies the registered operation, and verifies the result.
+- The Gateway App installation must include this repository. Reads require Metadata: read; writes require Administration: write.
+- Topics updates replace the full list. Read current Topics first, preserve entries that should remain, and verify the resulting list.
 
-If those live settings cannot be verified, keep the capability uninstalled and report `BLOCKED_NO_INDEPENDENT_APPROVER`, `BLOCKED_TAG_PROTECTION`, or `UNVERIFIED` as applicable. A template, schema, successful preview, or GitHub App permission alone does not establish operational availability. Continue to report `METADATA_ADMIN_NOT_IMPLEMENTED` or `RELEASE_NOT_IMPLEMENTED` until the target-specific protected workflow, exact digest-bound approval, adversarial tests, and exact read-back have all been verified.
+The GH-012 capability and current acceptance evidence are documented in the [Gateway capability catalog](https://github.com/mojtaba-arvin/github-agent-gateway/blob/main/docs/product/capabilities.md#capability-status). If an independent human approval is required for a particular metadata change, keep that policy separate from the generic Gateway metadata operation.
 
-Never add privileged operations to task-v1, expose privileged credentials to the Agent, reuse the Metadata App for releases, or grant write permissions to ordinary Gateway task jobs.
+## Python/PyPI release
+
+The optional Python/PyPI release workflow is a separate capability and is not part of task-v1. Do not install a release workflow or configure release-specific secrets/Environments unless release automation is explicitly enabled and its independent approval, tag protection, and publication read-back have been verified.
 
 ## Actions disabled
 
