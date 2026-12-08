@@ -58,6 +58,7 @@ This file records observed repository-specific availability. It does not change 
 - Target read-back: `gateway-gh006-smoke-20261208`, color `1D76DB`, label ID `13389838379`; the public target labels collection returned the same ID, name, color, and description.
 - Authorization: the Gateway derived the authenticated actor from the request Issue and minted the operation's scoped App token with Issues: write for this exact target repository.
 - No target-local label workflow, label-specific request marker, repository-operations policy, PAT, or target-side Gateway credential is part of this flow.
+- Retired local-workflow artifact cleanup: Gateway request [#496](https://github.com/mojtaba-arvin/github-agent-gateway/issues/496), Apply run [#48032007704](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/48032007704), result `ok`; deleted the old `gateway-smoke-test-20261207` label. A fresh labels-list read-back confirms the old label is absent and the new central-Gateway evidence label remains.
 
 ## Existing workflows retained
 
