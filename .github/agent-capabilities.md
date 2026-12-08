@@ -1,10 +1,10 @@
 # GitHub Agent Capabilities — Standard Contract
 
-This document defines the standard agent access and execution contract used by repositories bootstrapped with `github-repository-bootstrap`. Optional repository-operations capabilities are separate, explicitly enabled extensions; they do not customize or expand task-v1.
+This document defines the standard agent access and execution contract used by repositories bootstrapped with `github-repository-bootstrap`. Central Gateway API capabilities are separate from the repository-local read-only task runner; they do not customize or expand the task runner.
 
 ## Direct GitHub API operations
 
-Use the connected GitHub integration directly for supported GitHub API operations, including repository metadata, Issues, comments, files, branches, commits, pull requests, labels, and governance reads/writes. These operations do not consume GitHub Actions runners.
+Use the connected GitHub integration directly for supported GitHub API operations, including repository metadata, Issues, comments, files, branches, commits, pull requests, Issue-label assignment, and governance reads. Repository label-definition writes use Gateway GH-006. These operations do not consume GitHub Actions runners.
 
 A successful read does not prove write access. Report exact permission/API failures. Never ask for a PAT, App key, installation token, or secret.
 
@@ -74,7 +74,7 @@ Do not add prose, Markdown fences, shell commands, URLs, actor IDs, or extra fie
 
 ## Gateway API operations
 
-Repository label definitions, allowlisted workflow dispatch, guarded branch deletion, and repository metadata updates are executed through the central Gateway Issue Inbox using `gateway-request:v1`. This repository does not install a target-local `repository-operations.yml` workflow or `.github/repository-operations-policy.json`.
+Repository label definitions, allowlisted workflow dispatch, guarded branch deletion, and repository metadata updates are executed through the central Gateway Issue Inbox using `gateway-request:v1`. This repository does not implement label-definition writes locally; all such operations use the central Gateway.
 
 - GH-006: `rest.labels.list/create/update/delete` for repository label definitions.
 - GH-001: `workflow.dispatch` for allowlisted workflows with typed inputs and exact run correlation.
@@ -86,7 +86,7 @@ The target repository must be included in the Gateway GitHub App installation. T
 
 ## Repository metadata administration
 
-Repository description and Topics management use the central GitHub Agent Gateway capability GH-012. This repository does not install a target-local `metadata-admin.yml` workflow and does not need a `metadata-admin` Environment, Metadata App key, sentinel, or target-local privileged secret.
+Repository description and Topics management use the central GitHub Agent Gateway capability GH-012. Submit the registered `rest.repository.metadata.get/update` operations through the Gateway Issue Inbox; the target repository does not store Gateway credentials or run a separate metadata administration workflow.
 
 - Read metadata with `rest.repository.metadata.get`.
 - Update description and/or the complete Topics list with `rest.repository.metadata.update`.
