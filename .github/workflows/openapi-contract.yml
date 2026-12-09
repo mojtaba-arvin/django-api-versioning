@@ -36,6 +36,9 @@ jobs:
             -r examples/openapi_contract/requirements.txt \
             -r examples/consumer_migration/requirements.txt
 
+      - name: Enforce reviewed API contract manifest snapshot
+        run: python scripts/check_api_contract_manifest.py
+
       - name: Run package tests with optional OpenAPI adapter coverage
         run: |
           python -m pytest tests --cov=django_api_versioning --cov-append
