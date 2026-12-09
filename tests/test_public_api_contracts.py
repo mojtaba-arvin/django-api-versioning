@@ -43,6 +43,7 @@ IMPORT_CATEGORIES = {
             "build_version_matrix",
             "assert_version_matrix",
             "assert_schema_snapshot",
+            "assert_api_contract_manifest_snapshot",
         ),
     },
     "optional_drf": {

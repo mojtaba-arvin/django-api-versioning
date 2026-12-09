@@ -46,6 +46,23 @@ Create or deliberately refresh a baseline with `update=True` in a developer-cont
 
 This catches route drift: a route disappearing, appearing in an unintended version, or resolving to a different registered implementation. It does not inspect serialized response data.
 
+### Routing and lifecycle manifest snapshot
+
+The deterministic API contract manifest adds a reviewed baseline for public route identity, concrete version, active/removed state, source version, endpoint lifecycle declarations, and removal boundaries. Use `assert_api_contract_manifest_snapshot()` from `django_api_versioning.testing` after endpoint registration has completed:
+
+```python
+from django_api_versioning.testing import assert_api_contract_manifest_snapshot
+
+assert_api_contract_manifest_snapshot(
+    ".contracts/api-contract-manifest-v1.json",
+    strict=True,
+)
+```
+
+A missing baseline, empty registry, malformed JSON, or any drift fails in strict mode. Create or refresh a baseline only as a separate maintainer action with `update=True, strict=False`; review and commit the resulting JSON. The helper rejects combining update mode with strict check mode. CI must call strict mode without update mode and must never rewrite the baseline. Its diff reports route/version/state, lifecycle date/scope, and removal-boundary changes using only the public manifest projection.
+
+This guard proves only that the reviewed routing/lifecycle projection matches. It does not prove OpenAPI request/response compatibility, runtime response conformance, authorization, tenant isolation, persistence, or business invariants. Keep the existing route-matrix assertion and the independent OpenAPI/oasdiff workflow enabled; neither is replaced by this manifest guard.
+
 ## Guardrail 2: representation contract
 
 Generate an OpenAPI document for every supported version with a schema tool such as drf-spectacular. Keep a reviewed baseline for each version and compare a candidate only with the baseline for that same version.
