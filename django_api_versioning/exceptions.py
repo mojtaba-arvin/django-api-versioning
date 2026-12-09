@@ -23,4 +23,4 @@ class VersionMatrixError(VersioningError):
 
 
 class ContractSnapshotError(VersioningError):
-    """Raised when an API schema differs from its reviewed contract snapshot."""
+    """Raised when a reviewed API schema or routing manifest snapshot is invalid or differs."""

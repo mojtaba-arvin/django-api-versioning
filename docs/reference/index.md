@@ -236,6 +236,18 @@ comparison does not prove business semantics, authorization, validation, or
 error-payload compatibility; keep real request-level tests for those
 contracts.
 
+For the routing/lifecycle contract, use
+`assert_api_contract_manifest_snapshot()` from the same testing module. Its
+strict mode requires a non-empty registry and an existing valid reviewed
+baseline; route/version/state, lifecycle, and removal-boundary drift produces
+a deterministic diff. Create or refresh the baseline only with the explicit
+`update=True, strict=False` action, then review and commit it. CI must use
+`strict=True` without update mode. This guard does not replace route-matrix
+checks or OpenAPI/`oasdiff` checks, and it does not prove runtime response
+semantics, authorization, tenant isolation, or business invariants. See the
+[API contract manifest reference](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/docs/reference/api-contract-manifest.md)
+and [canonical compatibility boundaries](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/docs/design/api-compatibility-boundaries.md).
+
 ## Public import stability
 
 The supported import surface is intentionally narrower than every importable
@@ -264,7 +276,7 @@ deprecation decision; optional integrations remain optional and raise actionable
 | `VersionTypeError` | A version value is not an integer; booleans are rejected. |
 | `AmbiguousVersionError` | `api_reverse()` has multiple matches and no version was supplied. |
 | `VersionMatrixError` | `assert_version_matrix()` detects a route-matrix difference or, with `strict=True`, a missing snapshot path, empty registry, or missing baseline. |
-| `ContractSnapshotError` | `assert_schema_snapshot()` receives an invalid schema mapping, cannot serialize it deterministically, or detects a missing/unreviewed contract snapshot. |
+| `ContractSnapshotError` | `assert_schema_snapshot()` or `assert_api_contract_manifest_snapshot()` receives invalid snapshot data or detects a missing/unreviewed schema or routing/lifecycle contract baseline. |
 
 ## Route-matrix tools
 
