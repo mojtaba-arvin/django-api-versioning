@@ -64,7 +64,9 @@ def test_manifest_matches_reviewed_v2_fixture_and_hides_implementation_details(
         sunset="2026-12-01T00:00:00Z",
         replacement_version=2,
         migration_url="guides/orders-v2.md#consumer-changes",
-        migration_summary="Use the v2 order representation and confirm the new required fields.",
+        migration_summary=(
+            "Use the v2 order representation and confirm the new required fields."
+        ),
     )
     target.remove("never-registered", 3)
 
