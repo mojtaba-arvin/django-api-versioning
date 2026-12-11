@@ -21,7 +21,9 @@ router.set_lifecycle(
     deprecated_at="2026-01-01T00:00:00Z",
     sunset="2027-06-30T00:00:00Z",
     replacement_version=2,
-    migration_url="docs/migrations/orders-v2.md",
+    migration_url=(
+        "docs/articles/020-migrate-django-rest-api-v1-v2-without-duplicating.md"
+    ),
     migration_summary=(
         "Use the v2 order representation and include the required currency field."
     ),

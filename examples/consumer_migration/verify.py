@@ -209,6 +209,10 @@ def verify_agent_consumption(schema_dir: Path) -> None:
     assert v1["deprecated"] is True
     assert v1["replacement_version"] == 2
     assert v1["migration_decision"] == "explicit-replacement"
+    assert v1["migration_url"] == (
+        "docs/articles/020-migrate-django-rest-api-v1-v2-without-duplicating.md"
+    )
+    assert v1["migration_summary"]
     assert v1["operation"]["operation_id"] == "v1_orders_list"
     assert "currency" not in v1["operation"]["properties"]
 
