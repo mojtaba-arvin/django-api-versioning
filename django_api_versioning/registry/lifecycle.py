@@ -57,6 +57,9 @@ class EndpointLifecycleStore:
         action: str | None = None,
         deprecated_at: str | None = None,
         sunset: str | None = None,
+        replacement_version: int | None = None,
+        migration_url: str | None = None,
+        migration_summary: str | None = None,
         owner: object | None = None,
     ) -> None:
         """Validate and register one idempotent lifecycle declaration."""
@@ -87,7 +90,23 @@ class EndpointLifecycleStore:
                 raise VersioningError("Endpoint lifecycle action must be a string.")
             normalized_action = action.strip()
 
-        lifecycle = parse_endpoint_lifecycle(deprecated_at, sunset)
+        if replacement_version is not None and (
+            replacement_version < api_settings.API_MIN_VERSION
+            or replacement_version > api_settings.API_MAX_VERSION
+        ):
+            raise VersionRangeError(
+                "Endpoint lifecycle replacement_version must be within "
+                "API_MIN_VERSION and API_MAX_VERSION."
+            )
+
+        lifecycle = parse_endpoint_lifecycle(
+            deprecated_at,
+            sunset,
+            route_version=route_version,
+            replacement_version=replacement_version,
+            migration_url=migration_url,
+            migration_summary=migration_summary,
+        )
         key = (
             logical_endpoint,
             route_version,
@@ -159,7 +178,26 @@ class EndpointLifecycleStore:
         sunset_dates = [
             record.sunset for record in records if record.sunset is not None
         ]
+        # Declarations are ordered from broad to specific: endpoint-wide,
+        # action-wide, method-wide, then exact method/action. For each optional
+        # migration field, the most specific explicit value wins.
+        migration_values = {}
+        for field in (
+            "replacement_version",
+            "migration_url",
+            "migration_summary",
+        ):
+            migration_values[field] = next(
+                (
+                    getattr(record, field)
+                    for record in reversed(records)
+                    if getattr(record, field) is not None
+                ),
+                None,
+            )
+
         return EndpointLifecycle(
             deprecated_at=min(deprecation_dates) if deprecation_dates else None,
             sunset=min(sunset_dates) if sunset_dates else None,
+            **migration_values,
         )
