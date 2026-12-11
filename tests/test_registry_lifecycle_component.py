@@ -373,3 +373,27 @@ def test_legacy_lifecycle_declaration_keeps_migration_metadata_empty():
     assert result.replacement_version is None
     assert result.migration_url is None
     assert result.migration_summary is None
+
+
+def test_registry_lifecycle_store_rejects_empty_and_invalid_port_migration_urls():
+    from django_api_versioning.lifecycle_metadata import _parse_migration_url
+
+    with pytest.raises(
+        VersioningError, match="HTTPS URL or safe relative reference"
+    ):
+        _parse_migration_url("")
+
+    with pytest.raises(VersioningError, match="valid port"):
+        _parse_migration_url("https://docs.example.com:invalid/migrate")
+
+
+def test_lifecycle_parser_rejects_boolean_replacement_version():
+    from django_api_versioning.lifecycle_metadata import parse_endpoint_lifecycle
+
+    with pytest.raises(VersioningError, match="replacement_version must be an integer"):
+        parse_endpoint_lifecycle(
+            "2027-01-01T00:00:00Z",
+            None,
+            route_version=1,
+            replacement_version=True,
+        )
