@@ -239,7 +239,7 @@ contracts.
 For the routing/lifecycle contract, use
 `assert_api_contract_manifest_snapshot()` from the same testing module. Its
 strict mode requires a non-empty registry and an existing valid reviewed
-baseline; route/version/state, lifecycle, and removal-boundary drift produces
+baseline; route/version/state, lifecycle, migration-metadata, and removal-boundary drift produces
 a deterministic diff. Create or refresh the baseline only with the explicit
 `update=True, strict=False` action, then review and commit it. CI must use
 `strict=True` without update mode. This guard does not replace route-matrix
@@ -371,6 +371,14 @@ the adapter fails closed when operation identity is unavailable or ambiguous.
 See [endpoint-level lifecycle and OpenAPI](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/docs/reference/versioning-contract.md#13-endpoint-level-lifecycle-and-openapi)
 and the [executable consumer contract](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/examples/openapi_contract/README.md).
 
+Optional maintainer-authored migration metadata can be declared with
+`replacement_version`, `migration_url`, and `migration_summary` on either
+`set_endpoint_lifecycle()` or `VersionedRouter.set_lifecycle()`. A successor
+must be explicit and greater than the deprecated endpoint version. Relative
+documentation references and HTTPS URLs are accepted; embedded URL credentials
+and unsafe relative paths are rejected. These fields are advisory manifest
+data only and do not alter routing or lifecycle response headers.
+
 ## Management commands
 
 ### `check_versions`
@@ -379,7 +387,7 @@ Prints the registered logical route matrix and warns about gaps within an endpoi
 
 ### `export_api_manifest`
 
-Exports the deterministic routing and endpoint-lifecycle contract as JSON. It writes to stdout by default; use `--output` for an explicit file path and `--allow-empty` only when an empty registry is intentional. See the [API contract manifest v1 reference](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/docs/reference/api-contract-manifest.md).
+Exports the deterministic routing, endpoint-lifecycle, and optional migration-metadata contract as JSON. It writes to stdout by default; use `--output` for an explicit file path and `--allow-empty` only when an empty registry is intentional. See the [API contract manifest v2 reference](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/docs/reference/api-contract-manifest.md).
 
 ### `migrate_endpoints`
 

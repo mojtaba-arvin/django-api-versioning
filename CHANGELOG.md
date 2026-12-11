@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add optional maintainer-authored endpoint migration metadata (`replacement_version`, `migration_url`, and `migration_summary`) to decorator and DRF lifecycle declarations. Export these fields in API contract manifest v2; metadata is advisory and does not change routing or response behavior.
+
+### Changed
+
+- Bump the API contract manifest format to v2 and add a reviewed v2 schema/fixture for lifecycle migration metadata. Manifest v1 remains a historical format.
+
 ## [1.5.0] - 2026-12-06
 
 ### Added
