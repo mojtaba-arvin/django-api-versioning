@@ -228,9 +228,7 @@ def verify_agent_consumption(schema_dir: Path) -> None:
     unsupported_format = copy.deepcopy(manifest)
     unsupported_format["manifest_format_version"] = 1
     try:
-        evaluate_contract(
-            unsupported_format, schema_dir, requested_version=1
-        )
+        evaluate_contract(unsupported_format, schema_dir, requested_version=1)
     except ContractError:
         pass
     else:
