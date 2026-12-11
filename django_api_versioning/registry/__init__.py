@@ -564,9 +564,12 @@ class UrlRegistry:
         action: str | None = None,
         deprecated_at: str | None = None,
         sunset: str | None = None,
+        replacement_version: int | None = None,
+        migration_url: str | None = None,
+        migration_summary: str | None = None,
         owner: object | None = None,
     ) -> None:
-        """Register lifecycle dates for a route, HTTP method, or DRF action."""
+        """Register lifecycle and optional maintainer-authored migration metadata."""
         self._lifecycle_store.register(
             logical_endpoint,
             route_version,
@@ -574,6 +577,9 @@ class UrlRegistry:
             action=action,
             deprecated_at=deprecated_at,
             sunset=sunset,
+            replacement_version=replacement_version,
+            migration_url=migration_url,
+            migration_summary=migration_summary,
             owner=owner,
         )
 
