@@ -91,6 +91,13 @@ class EndpointLifecycleStore:
             normalized_action = action.strip()
 
         if replacement_version is not None and (
+            isinstance(replacement_version, bool)
+            or not isinstance(replacement_version, int)
+        ):
+            raise VersionTypeError(
+                "Endpoint lifecycle replacement_version must be an integer."
+            )
+        if replacement_version is not None and (
             replacement_version < api_settings.API_MIN_VERSION
             or replacement_version > api_settings.API_MAX_VERSION
         ):
