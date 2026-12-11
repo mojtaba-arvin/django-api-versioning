@@ -34,7 +34,7 @@ class ReleaseGatewayPreflightTests(unittest.TestCase):
         with patch.object(
             preflight,
             "_run",
-            side_effect=["a" * 40, "a" * 40, ""],
+            side_effect=["a" * 40, f'{"a" * 40}\\trefs/heads/main', ""],
         ):
             preflight.validate_release_inputs("1.6.0", "a" * 40)
 
@@ -64,14 +64,18 @@ class ReleaseGatewayPreflightTests(unittest.TestCase):
         with patch.object(
             preflight,
             "_run",
-            side_effect=["a" * 40, "a" * 40, "tag-object refs/tags/v1.6.0"],
+            side_effect=["a" * 40, f'{"a" * 40}\\trefs/heads/main', "tag-object refs/tags/v1.6.0"],
         ):
             with self.assertRaisesRegex(preflight.PreflightError, "already exists"):
                 preflight.validate_release_inputs("1.6.0", "a" * 40)
 
     def test_rejects_missing_changelog_section(self) -> None:
         self.files["CHANGELOG.md"] = "# Changelog\n"
-        with patch.object(preflight, "_run", return_value="a" * 40):
+        with patch.object(
+            preflight,
+            "_run",
+            side_effect=["a" * 40, f'{"a" * 40}\\trefs/heads/main'],
+        ):
             with self.assertRaisesRegex(preflight.PreflightError, "CHANGELOG"):
                 preflight.validate_release_inputs("1.6.0", "a" * 40)
 
