@@ -81,9 +81,7 @@ def _parse_migration_url(value: str | None) -> str | None:
             raise VersioningError(
                 "Endpoint lifecycle migration_url must contain a valid port."
             ) from exc
-    elif value.startswith("//") or any(
-        segment == ".." for segment in parsed.path.split("/")
-    ):
+    elif any(segment == ".." for segment in parsed.path.split("/")):
         raise VersioningError(
             "Endpoint lifecycle migration_url must be a safe relative reference."
         )
