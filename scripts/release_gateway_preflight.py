@@ -31,9 +31,7 @@ def _run(*command: str) -> str:
 
 
 def validate_release_inputs(version: str, expected_sha: str) -> None:
-    version_pattern = (
-        r"(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)"
-    )
+    version_pattern = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
     if not re.fullmatch(version_pattern, version):
         raise PreflightError(f"Expected a stable X.Y.Z version, got {version!r}.")
     if not re.fullmatch(r"[0-9a-f]{40}", expected_sha):
@@ -76,7 +74,7 @@ def validate_release_inputs(version: str, expected_sha: str) -> None:
         ),
         len(lines),
     )
-    notes = "\\n".join(lines[start + 1 : end]).strip()
+    notes = "\n".join(lines[start + 1 : end]).strip()
     if not notes or not any(
         line.lstrip().startswith(("-", "*")) for line in notes.splitlines()
     ):
