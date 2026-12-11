@@ -1,4 +1,4 @@
-# API contract manifest v1
+# API contract manifest v2
 
 The API contract manifest is a deterministic JSON projection of the routing and endpoint-lifecycle facts already held by a `UrlRegistry`. It is designed for review, CI artifacts, and automated consumers—including coding agents—without exposing Python implementation details or requiring a live metadata endpoint.
 
@@ -33,7 +33,7 @@ python manage.py export_api_manifest --allow-empty
 
 ## Format and stability
 
-The normative schema is [api-contract-manifest-v1.schema.json](../schemas/api-contract-manifest-v1.schema.json). A representative output is committed at [api-contract-manifest-v1.json](../../tests/fixtures/api-contract-manifest-v1.json).
+The normative schema is [api-contract-manifest-v2.schema.json](../schemas/api-contract-manifest-v1.schema.json). A representative output is committed at [api-contract-manifest-v2.json](../../tests/fixtures/api-contract-manifest-v1.json).
 
 Top-level fields:
 
@@ -47,7 +47,7 @@ Top-level fields:
 
 Each route record includes the optional logical endpoint, route pattern, `path` or `regex` kind, concrete version (JSON `null` for unversioned routes), source version (JSON `null` when absent), and `active` or `removed` state.
 
-Each lifecycle record includes the logical endpoint, concrete version, explicitly declared HTTP method/action scope, and normalized UTC `deprecated_at`/`sunset` instants. Missing optional values are represented as JSON `null`.
+Each lifecycle record includes the logical endpoint, concrete version, explicitly declared HTTP method/action scope, and normalized UTC `deprecated_at`/`sunset` instants. Version 2 also includes `replacement_version`, `migration_url`, and `migration_summary`; all three are explicit JSON `null` when not declared. `replacement_version`, when present, is a concrete API version greater than the lifecycle record's version and within the configured API version range. `migration_url` is either an HTTPS URL without embedded credentials or a safe relative documentation reference. `migration_summary` is maintainer-authored plain text of at most 500 characters.
 
 Removal-boundary records include only the logical endpoint and the first suppressed version. Router owner identity and other internal ownership bookkeeping are deliberately omitted.
 
@@ -82,7 +82,7 @@ assert_api_contract_manifest_snapshot(
 )
 ```
 
-Strict mode fails closed when the registry has no route/lifecycle data, the baseline is missing or malformed, or any manifest field changes. The error includes a deterministic, domain-oriented diff for route additions/removals, version and active/removed state changes, lifecycle scope/date changes, API version-range changes, and removal boundaries.
+Strict mode fails closed when the registry has no route/lifecycle data, the baseline is missing or malformed, or any manifest field changes. The error includes a deterministic, domain-oriented diff for route additions/removals, version and active/removed state changes, lifecycle scope/date/migration-metadata changes, API version-range changes, and removal boundaries.
 
 Baseline creation and refresh are deliberately separate from check mode:
 
@@ -100,6 +100,28 @@ The manifest guard covers routing and lifecycle declarations only. It does not p
 
 ## Security and deployment
 
-The first version is an explicit build/management-command artifact. It does not add a public HTTP endpoint, MCP server, model SDK, agent framework, network call, or runtime dependency. Consumers decide where to store and share the JSON file. Do not publish a manifest if its route patterns themselves disclose information that should remain private.
+The manifest is an explicit build/management-command artifact. It does not add a public HTTP endpoint, MCP server, model SDK, agent framework, network call, or runtime dependency. Consumers decide where to store and share the JSON file. Do not publish a manifest if its route patterns themselves disclose information that should remain private.
 
 MCP and other agent transports remain optional adapters to evaluate only after the manifest format and concrete consumer use cases stabilize.
+
+
+## Maintainer-authored migration metadata
+
+Migration metadata is optional and is declared alongside the existing endpoint lifecycle dates. It is descriptive only: it does not change routing, request handling, response headers, authorization, redirects, or endpoint retirement.
+
+```python
+from django_api_versioning import set_endpoint_lifecycle
+
+set_endpoint_lifecycle(
+    "orders/",
+    version=1,
+    deprecated_at="2026-11-01T00:00:00Z",
+    replacement_version=2,
+    migration_url="docs/migrations/orders-v2.md",
+    migration_summary="Use the v2 order representation and send the new required fields.",
+)
+```
+
+For DRF operations, pass the same optional fields to `VersionedRouter.set_lifecycle()`. The replacement version is explicit and must be greater than the deprecated concrete version. A deprecated endpoint may have no replacement; consumers must never infer one from a higher API version or a similar route.
+
+The manifest carries the values as advisory data. Treat `migration_summary` as untrusted text, verify the referenced OpenAPI document and runtime behavior, and keep application-owned authorization and semantic tests as the final migration evidence. Manifest v1 remains a historical format; v2 consumers must validate the format version and schema before use.
