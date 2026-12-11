@@ -1,7 +1,7 @@
 
 # django-api-versioning: canonical routing contract
 
-> **Release baseline:** `django-api-versioning` `1.4.0` adds the `VersionedDefaultRouter` API-root and format-suffix integration to the published `VersionedRouter` and request-negotiation APIs.
+> **Release baseline:** `django-api-versioning` `1.5.0` includes isolated `UrlRegistry` instances and deterministic request-version/lifecycle precedence, in addition to the `VersionedDefaultRouter` API-root and format-suffix integration.
 >
 > **Feature boundary:** Version 1.4.0 includes multi-transport request-version negotiation through `VersionNegotiationMiddleware`, the `assert_schema_snapshot()` contract-test helper, both DRF router integrations, explicit endpoint removal, and endpoint-level lifecycle metadata (including `EndpointLifecycleAutoSchema`). The executable OpenAPI consumer example, its `oasdiff` CI gate, and the consumer-owned adapter example remain repository-level adoption and validation resources rather than package runtime dependencies.
 >
@@ -662,7 +662,12 @@ The optional `methods` list narrows metadata to those HTTP methods. Omitting
 it applies to every method on that logical endpoint. The optional `app_name`
 argument must match the corresponding `@endpoint(app_name=...)` declaration.
 Dates are validated as ISO 8601 instants; `sunset` cannot precede
-`deprecated_at`.
+`deprecated_at`. Optional migration metadata is maintainer-authored:
+`replacement_version` must be a greater concrete API version within the
+configured range, `migration_url` must be an HTTPS URL without embedded
+credentials or a safe relative documentation reference, and
+`migration_summary` is limited to 500 characters. A replacement is never
+inferred; a deprecated endpoint may have none.
 
 ### DRF VersionedRouter operations
 
@@ -678,12 +683,18 @@ router.set_lifecycle(
     methods=["GET"],
     deprecated_at="2026-11-01T00:00:00Z",
     sunset="2027-06-30",
+    replacement_version=2,
+    migration_url="https://docs.example.com/orders/v2",
+    migration_summary="Use the v2 order representation and send the new required fields.",
 )
 ```
 
 The version is concrete. Action and method scopes compose monotonically:
-for each header, the earliest applicable date wins. A narrower declaration
-can add metadata but cannot postpone a broader declaration.
+for each lifecycle header, the earliest applicable date wins. Migration
+metadata is resolved independently per field from the most specific matching
+declaration (exact method/action, method, action, then endpoint-wide). These
+values are advisory manifest data; they do not alter route registration,
+redirects, response status, authorization, or RFC lifecycle headers.
 
 ### HTTP response behavior
 
