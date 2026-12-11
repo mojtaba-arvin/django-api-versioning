@@ -175,7 +175,6 @@ def verify_schemas(schema_dir: Path) -> None:
             ), f"V{version} schema generation is not deterministic"
 
 
-
 def verify_agent_consumption(schema_dir: Path) -> None:
     """Exercise manifest-first selection and fail-closed migration decisions."""
     import copy
@@ -241,6 +240,33 @@ def verify_agent_consumption(schema_dir: Path) -> None:
         pass
     else:
         raise AssertionError("Unsupported API versions must fail closed.")
+
+    with tempfile.TemporaryDirectory(prefix="consumer-migration-invalid-") as directory:
+        invalid_dir = Path(directory)
+        malformed_manifest = invalid_dir / "malformed.json"
+        malformed_manifest.write_text("{", encoding="utf-8")
+        try:
+            load_manifest(malformed_manifest)
+        except ContractError:
+            pass
+        else:
+            raise AssertionError("Malformed manifests must fail with ContractError.")
+
+        try:
+            load_manifest(invalid_dir / "missing.json")
+        except ContractError:
+            pass
+        else:
+            raise AssertionError("Missing manifests must fail with ContractError.")
+
+        try:
+            evaluate_contract(
+                manifest, invalid_dir / "missing-schemas", requested_version=1
+            )
+        except ContractError:
+            pass
+        else:
+            raise AssertionError("Missing OpenAPI schemas must fail closed.")
 
 
 def main() -> None:
