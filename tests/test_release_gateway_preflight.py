@@ -24,6 +24,7 @@ class ReleaseGatewayPreflightTests(unittest.TestCase):
         }
         self.read_text = patch(
             "scripts.release_gateway_preflight.Path.read_text",
+            autospec=True,
             side_effect=lambda path, **kwargs: self.files[path.name],
         )
         self.read_text.start()
