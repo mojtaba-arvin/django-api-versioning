@@ -7,7 +7,7 @@ from .registry import UrlRegistry
 from .registry import registry as default_registry
 from .settings import api_settings
 
-MANIFEST_FORMAT_VERSION = 1
+MANIFEST_FORMAT_VERSION = 2
 
 
 def _format_datetime(value: datetime | None) -> str | None:
@@ -73,6 +73,9 @@ def build_api_contract_manifest(
             "action": record.action,
             "deprecated_at": _format_datetime(record.metadata.deprecated_at),
             "sunset": _format_datetime(record.metadata.sunset),
+            "replacement_version": record.metadata.replacement_version,
+            "migration_url": record.metadata.migration_url,
+            "migration_summary": record.metadata.migration_summary,
         }
         for record in snapshot.lifecycle
     ]
@@ -84,6 +87,9 @@ def build_api_contract_manifest(
             item["action"] or "",
             item["deprecated_at"] or "",
             item["sunset"] or "",
+            item["replacement_version"] or 0,
+            item["migration_url"] or "",
+            item["migration_summary"] or "",
         )
     )
 
