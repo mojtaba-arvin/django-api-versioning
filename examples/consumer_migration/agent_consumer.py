@@ -13,11 +13,7 @@ class ContractError(ValueError):
     """Raised when contract artifacts cannot safely support a consumer choice."""
 
 
-def load_manifest(path: Path) -> dict[str, Any]:
-    try:
-        manifest = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ContractError(f"Cannot load API contract manifest: {exc}") from exc
+def validate_manifest(manifest: Any) -> dict[str, Any]:
     if not isinstance(manifest, dict):
         raise ContractError("API contract manifest must be a JSON object.")
     if type(manifest.get("manifest_format_version")) is not int:
@@ -52,15 +48,32 @@ def load_manifest(path: Path) -> dict[str, Any]:
             "migration_summary",
         }.issubset(record):
             raise ContractError("Manifest contains an incomplete lifecycle record.")
+        version = record["version"]
         replacement = record["replacement_version"]
+        if type(version) is not int or not minimum <= version <= maximum:
+            raise ContractError("Manifest contains an invalid lifecycle version.")
         if replacement is not None and (
             type(replacement) is not int
-            or replacement <= record["version"]
+            or replacement <= version
             or not minimum <= replacement <= maximum
         ):
             raise ContractError("Manifest contains an invalid replacement version.")
+    for route in manifest["routes"]:
+        if not isinstance(route, dict) or not {
+            "logical_endpoint",
+            "version",
+            "state",
+        }.issubset(route):
+            raise ContractError("Manifest contains an incomplete route record.")
     return manifest
 
+
+def load_manifest(path: Path) -> dict[str, Any]:
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ContractError(f"Cannot load API contract manifest: {exc}") from exc
+    return validate_manifest(manifest)
 
 def _inspect_order_schema(schema_path: Path, version: int) -> dict[str, Any]:
     try:
@@ -118,6 +131,7 @@ def evaluate_contract(
     action: str = "list",
 ) -> dict[str, Any]:
     """Evaluate one explicitly requested API version; never guess a successor."""
+    manifest = validate_manifest(manifest)
     if type(requested_version) is not int:
         raise ContractError("Requested API version must be an integer.")
     version_range = manifest["api_version_range"]

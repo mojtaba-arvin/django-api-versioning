@@ -179,7 +179,6 @@ def verify_schemas(schema_dir: Path) -> None:
 def verify_agent_consumption(schema_dir: Path) -> None:
     """Exercise manifest-first selection and fail-closed migration decisions."""
     import copy
-    import json
     import subprocess
     import sys
 
@@ -229,7 +228,7 @@ def verify_agent_consumption(schema_dir: Path) -> None:
     unsupported_format["manifest_format_version"] = 1
     try:
         evaluate_contract(
-            load_manifest_from_object(unsupported_format), schema_dir, requested_version=1
+            unsupported_format, schema_dir, requested_version=1
         )
     except ContractError:
         pass
@@ -242,17 +241,6 @@ def verify_agent_consumption(schema_dir: Path) -> None:
         pass
     else:
         raise AssertionError("Unsupported API versions must fail closed.")
-
-
-def load_manifest_from_object(manifest: dict) -> dict:
-    """Apply the same format guard to an already parsed in-memory manifest."""
-    if type(manifest.get("manifest_format_version")) is not int or manifest.get(
-        "manifest_format_version"
-    ) != 2:
-        from agent_consumer import ContractError
-
-        raise ContractError("Unsupported manifest format; format version 2 is required.")
-    return manifest
 
 
 def main() -> None:
