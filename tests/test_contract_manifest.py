@@ -14,7 +14,7 @@ from django_api_versioning.management.commands import export_api_manifest
 from django_api_versioning.registry import UrlRegistry, registry
 from django_api_versioning.settings import api_settings
 
-FIXTURE_PATH = Path(__file__).parent / "fixtures" / "api-contract-manifest-v1.json"
+FIXTURE_PATH = Path(__file__).parent / "fixtures" / "api-contract-manifest-v2.json"
 
 
 def _view(request):
@@ -27,7 +27,7 @@ def version_range(monkeypatch):
     monkeypatch.setattr(api_settings, "API_MAX_VERSION", 3)
 
 
-def test_manifest_matches_reviewed_v1_fixture_and_hides_implementation_details(
+def test_manifest_matches_reviewed_v2_fixture_and_hides_implementation_details(
     version_range,
 ):
     target = UrlRegistry()
@@ -58,6 +58,9 @@ def test_manifest_matches_reviewed_v1_fixture_and_hides_implementation_details(
         method=" get ",
         deprecated_at="2026-01-02T03:04:05+03:30",
         sunset="2026-12-01T00:00:00Z",
+        replacement_version=2,
+        migration_url="guides/orders-v2.md#consumer-changes",
+        migration_summary="Use the v2 order representation and confirm the new required fields.",
     )
     target.remove("never-registered", 3)
 
@@ -288,7 +291,7 @@ class TestExportAPIManifestCommand:
         )
 
         manifest = json.loads(output.getvalue())
-        assert manifest["manifest_format_version"] == 1
+        assert manifest["manifest_format_version"] == 2
         assert manifest["routes"] == []
         assert manifest["lifecycle"] == []
         assert manifest["removal_boundaries"] == []
