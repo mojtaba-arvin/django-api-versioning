@@ -72,7 +72,7 @@ def _parse_migration_url(value: str | None) -> str | None:
             or parsed.password is not None
         ):
             raise VersioningError(
-                "Endpoint lifecycle migration_url must use HTTPS without "
+                "Endpoint lifecycle migration_url must be an HTTPS URL without "
                 "embedded credentials."
             )
         try:
