@@ -8,7 +8,11 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.urls import re_path
 
-from django_api_versioning import build_api_contract_manifest, endpoint
+from django_api_versioning import (
+    build_api_contract_manifest,
+    endpoint,
+    set_endpoint_lifecycle,
+)
 from django_api_versioning.contract_manifest import _format_datetime
 from django_api_versioning.management.commands import export_api_manifest
 from django_api_versioning.registry import UrlRegistry, registry
@@ -175,6 +179,39 @@ def test_manifest_includes_decorator_inherited_versions(version_range):
     assert {route["version"] for route in routes} == {1, 2, 3}
     assert {route["source_version"] for route in routes} == {1}
     assert {route["logical_endpoint"] for route in routes} == {"inherited/"}
+
+
+def test_decorator_lifecycle_api_accepts_migration_metadata(version_range):
+    target = UrlRegistry()
+
+    @endpoint("decorated-orders/", versions=[1], registry=target)
+    def orders(request):
+        return None
+
+    set_endpoint_lifecycle(
+        "decorated-orders/",
+        version=1,
+        deprecated_at="2026-02-01T00:00:00Z",
+        replacement_version=2,
+        migration_url="docs/orders-v2.md",
+        migration_summary="Adopt the v2 order endpoint.",
+        registry=target,
+    )
+
+    lifecycle = build_api_contract_manifest(target)["lifecycle"]
+    assert lifecycle == [
+        {
+            "logical_endpoint": "decorated-orders/",
+            "version": 1,
+            "method": None,
+            "action": None,
+            "deprecated_at": "2026-02-01T00:00:00Z",
+            "sunset": None,
+            "replacement_version": 2,
+            "migration_url": "docs/orders-v2.md",
+            "migration_summary": "Adopt the v2 order endpoint.",
+        }
+    ]
 
 
 def test_manifest_includes_versioned_drf_router_and_action_lifecycle(version_range):
