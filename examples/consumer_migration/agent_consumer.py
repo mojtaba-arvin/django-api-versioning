@@ -75,6 +75,7 @@ def load_manifest(path: Path) -> dict[str, Any]:
         raise ContractError(f"Cannot load API contract manifest: {exc}") from exc
     return validate_manifest(manifest)
 
+
 def _inspect_order_schema(schema_path: Path, version: int) -> dict[str, Any]:
     try:
         document = yaml.safe_load(schema_path.read_text(encoding="utf-8"))
@@ -197,9 +198,7 @@ def evaluate_contract(
         "migration_decision": (
             "explicit-replacement"
             if replacement is not None
-            else "no-replacement-declared"
-            if lifecycle
-            else "no-lifecycle-record"
+            else "no-replacement-declared" if lifecycle else "no-lifecycle-record"
         ),
     }
 
