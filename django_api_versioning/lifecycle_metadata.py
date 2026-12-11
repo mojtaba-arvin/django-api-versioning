@@ -52,6 +52,10 @@ def _parse_migration_url(value: str | None) -> str | None:
             "Endpoint lifecycle migration_url must be an HTTPS URL or safe relative reference."
         )
 
+    if value.startswith("//"):
+        raise VersioningError(
+            "Endpoint lifecycle migration_url must be a safe relative reference."
+        )
     parsed = urlsplit(value)
     if parsed.scheme or parsed.netloc:
         if (
