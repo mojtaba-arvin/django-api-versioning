@@ -1,0 +1,75 @@
+name: Gateway release preflight
+run-name: Release preflight ${{ inputs.gateway_request_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable package version from pyproject.toml
+        required: true
+        type: string
+      expected_sha:
+        description: Exact main commit approved for release
+        required: true
+        type: string
+      gateway_request_id:
+        description: Reserved Gateway correlation identifier
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: gateway-release-preflight-${{ github.repository }}-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Verify repository-owned release readiness
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the exact requested main commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Install release tooling
+        run: python -m pip install --disable-pip-version-check uv
+
+      - name: Verify exact source, version, changelog, lockfile, PyPI, and tag state
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: python scripts/release_gateway_preflight.py
+
+      - name: Require source-matched deep-quality and compatibility evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/verify_release_evidence.py --scope all
+
+      - name: Record release-ready evidence
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          GATEWAY_REQUEST_ID: ${{ inputs.gateway_request_id }}
+        run: |
+          {
+            echo "## Release preflight passed"
+            echo
+            echo "- Version: `$RELEASE_VERSION`"
+            echo "- Source SHA: `$EXPECTED_SHA`"
+            echo "- Gateway request: `$GATEWAY_REQUEST_ID`"
+            echo "- Tag: `v$RELEASE_VERSION` (must be created separately through Gateway)"
+            echo "- Publication: not started by this workflow"
+          } >> "$GITHUB_STEP_SUMMARY"
