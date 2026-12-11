@@ -6,6 +6,7 @@ import pytest
 from django_api_versioning.exceptions import (
     InvalidVersionError,
     VersioningError,
+    VersionTypeError,
 )
 from django_api_versioning.lifecycle_metadata import EndpointLifecycle
 from django_api_versioning.registry.lifecycle import EndpointLifecycleStore
@@ -294,6 +295,43 @@ def test_registry_lifecycle_store_rejects_unsafe_migration_metadata(
             deprecated_at="2027-01-01T00:00:00Z",
             **kwargs,
         )
+
+
+def test_registry_lifecycle_store_requires_successor_above_deprecated_version(
+    monkeypatch,
+):
+    from django_api_versioning.settings import api_settings
+
+    monkeypatch.setattr(api_settings, "API_MIN_VERSION", 1)
+    monkeypatch.setattr(api_settings, "API_MAX_VERSION", 4)
+
+    with pytest.raises(
+        VersioningError,
+        match=(
+            "^Endpoint lifecycle replacement_version must be greater "
+            "than its deprecated version\\.$"
+        ),
+    ):
+        EndpointLifecycleStore().register(
+            "orders",
+            1,
+            deprecated_at="2027-01-01T00:00:00Z",
+            replacement_version=1,
+        )
+
+
+def test_registry_lifecycle_store_replacement_version_type_error_is_exact():
+    with pytest.raises(VersionTypeError) as error:
+        EndpointLifecycleStore().register(
+            "orders",
+            2,
+            deprecated_at="2027-01-01T00:00:00Z",
+            replacement_version=True,
+        )
+
+    assert str(error.value) == (
+        "Endpoint lifecycle replacement_version must be an integer."
+    )
 
 
 def test_registry_lifecycle_store_accepts_safe_migration_metadata(monkeypatch):
