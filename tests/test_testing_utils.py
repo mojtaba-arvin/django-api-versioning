@@ -390,7 +390,7 @@ def test_api_manifest_snapshot_diff_reports_format_and_api_range_changes(tmp_pat
         assert_api_contract_manifest_snapshot(snapshot, registry=target, strict=True)
 
     message = str(error.value)
-    assert "manifest format: 0 -> 1" in message
+    assert "manifest format: 0 -> 2" in message
     assert "api version range:" in message
 
 

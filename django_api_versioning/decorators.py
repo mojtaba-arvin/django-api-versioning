@@ -305,9 +305,12 @@ def set_endpoint_lifecycle(
     methods: list[str] | None = None,
     deprecated_at: str | None = None,
     sunset: str | None = None,
+    replacement_version: int | None = None,
+    migration_url: str | None = None,
+    migration_summary: str | None = None,
     registry: UrlRegistry | None = None,
 ) -> None:
-    """Declare lifecycle dates for one concrete decorator endpoint version.
+    """Declare lifecycle and optional migration metadata for one endpoint version.
 
     Unlike ``endpoint(version=N)``, this declaration applies only to the
     explicit concrete ``version``. Omitting ``methods`` applies to every
@@ -327,6 +330,9 @@ def set_endpoint_lifecycle(
             version,
             deprecated_at=deprecated_at,
             sunset=sunset,
+            replacement_version=replacement_version,
+            migration_url=migration_url,
+            migration_summary=migration_summary,
         )
         return
 
@@ -349,6 +355,9 @@ def set_endpoint_lifecycle(
             method=method,
             deprecated_at=deprecated_at,
             sunset=sunset,
+            replacement_version=replacement_version,
+            migration_url=migration_url,
+            migration_summary=migration_summary,
         )
 
 
