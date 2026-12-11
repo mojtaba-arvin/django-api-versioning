@@ -19,8 +19,15 @@ class ReleaseGatewayPreflightTests(unittest.TestCase):
         self.environment.start()
         self.addCleanup(self.environment.stop)
         self.files = {
-            "pyproject.toml": '[project]\nname = "django-api-versioning"\nversion = "1.6.0"\n',
-            "CHANGELOG.md": "# Changelog\n\n## [1.6.0] - 2026-12-11\n\n### Added\n- Gateway-driven release preflight.\n\n## [1.5.0] - 2026-12-01\n",
+            "pyproject.toml": (
+                '[project]\nname = "django-api-versioning"\nversion = "1.6.0"\n'
+            ),
+            "CHANGELOG.md": (
+                "# Changelog\n\n"
+                "## [1.6.0] - 2026-12-11\n\n"
+                "### Added\n- Gateway-driven release preflight.\n\n"
+                "## [1.5.0] - 2026-12-01\n"
+            ),
         }
         self.read_text = patch(
             "scripts.release_gateway_preflight.Path.read_text",
@@ -34,7 +41,11 @@ class ReleaseGatewayPreflightTests(unittest.TestCase):
         with patch.object(
             preflight,
             "_run",
-            side_effect=["a" * 40, f'{"a" * 40}\\trefs/heads/main', ""],
+            side_effect=[
+                "a" * 40,
+                f'{"a" * 40}\trefs/heads/main',
+                "",
+            ],
         ):
             preflight.validate_release_inputs("1.6.0", "a" * 40)
 
@@ -64,7 +75,11 @@ class ReleaseGatewayPreflightTests(unittest.TestCase):
         with patch.object(
             preflight,
             "_run",
-            side_effect=["a" * 40, f'{"a" * 40}\\trefs/heads/main', "tag-object refs/tags/v1.6.0"],
+            side_effect=[
+                "a" * 40,
+                f'{"a" * 40}\trefs/heads/main',
+                "tag-object refs/tags/v1.6.0",
+            ],
         ):
             with self.assertRaisesRegex(preflight.PreflightError, "already exists"):
                 preflight.validate_release_inputs("1.6.0", "a" * 40)
@@ -74,7 +89,10 @@ class ReleaseGatewayPreflightTests(unittest.TestCase):
         with patch.object(
             preflight,
             "_run",
-            side_effect=["a" * 40, f'{"a" * 40}\\trefs/heads/main'],
+            side_effect=[
+                "a" * 40,
+                f'{"a" * 40}\trefs/heads/main',
+            ],
         ):
             with self.assertRaisesRegex(preflight.PreflightError, "CHANGELOG"):
                 preflight.validate_release_inputs("1.6.0", "a" * 40)
