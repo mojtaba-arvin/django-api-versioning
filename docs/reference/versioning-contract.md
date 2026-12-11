@@ -655,6 +655,9 @@ set_endpoint_lifecycle(
     methods=["GET"],
     deprecated_at="2026-11-01T00:00:00Z",
     sunset="2027-06-30",
+    replacement_version=2,
+    migration_url="docs/migrations/orders-v2.md",
+    migration_summary="Use the v2 order representation and send the new required fields.",
 )
 ```
 
