@@ -273,7 +273,7 @@ def test_registry_lifecycle_store_selects_most_specific_migration_metadata(monke
         ({"migration_url": "../private.md"}, "safe relative reference"),
         (
             {"migration_url": "javascript:alert(1)"},
-            "HTTPS without embedded credentials",
+            "HTTPS URL without embedded credentials",
         ),
         ({"migration_url": "https://[invalid"}, "valid HTTPS URL"),
         ({"migration_summary": "   "}, "non-empty string"),
