@@ -49,7 +49,8 @@ def _parse_migration_url(value: str | None) -> str | None:
         or "\\" in value
     ):
         raise VersioningError(
-            "Endpoint lifecycle migration_url must be an HTTPS URL or safe relative reference."
+            "Endpoint lifecycle migration_url must be an HTTPS URL or safe "
+            "relative reference."
         )
 
     if value.startswith("//"):
@@ -60,7 +61,8 @@ def _parse_migration_url(value: str | None) -> str | None:
         parsed = urlsplit(value)
     except ValueError as exc:
         raise VersioningError(
-            "Endpoint lifecycle migration_url must be a valid HTTPS URL or safe relative reference."
+            "Endpoint lifecycle migration_url must be a valid HTTPS URL or "
+            "safe relative reference."
         ) from exc
     if parsed.scheme or parsed.netloc:
         if (
@@ -70,7 +72,8 @@ def _parse_migration_url(value: str | None) -> str | None:
             or parsed.password is not None
         ):
             raise VersioningError(
-                "Endpoint lifecycle migration_url must use HTTPS without embedded credentials."
+                "Endpoint lifecycle migration_url must use HTTPS without "
+                "embedded credentials."
             )
         try:
             parsed.port
@@ -122,7 +125,8 @@ def parse_endpoint_lifecycle(
             )
         if route_version is not None and replacement_version <= route_version:
             raise VersioningError(
-                "Endpoint lifecycle replacement_version must be greater than its deprecated version."
+                "Endpoint lifecycle replacement_version must be greater "
+                "than its deprecated version."
             )
 
     normalized_url = _parse_migration_url(migration_url)
@@ -131,10 +135,14 @@ def parse_endpoint_lifecycle(
             not isinstance(migration_summary, str)
             or not migration_summary.strip()
             or len(migration_summary.strip()) > 500
-            or any(ord(character) < 32 and character not in "\t" for character in migration_summary)
+            or any(
+                ord(character) < 32 and character not in "\t"
+                for character in migration_summary
+            )
         ):
             raise VersioningError(
-                "Endpoint lifecycle migration_summary must be a non-empty string of at most 500 characters."
+                "Endpoint lifecycle migration_summary must be a non-empty "
+                "string of at most 500 characters."
             )
         migration_summary = migration_summary.strip()
 
