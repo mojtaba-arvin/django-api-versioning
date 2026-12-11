@@ -33,7 +33,7 @@ python manage.py export_api_manifest --allow-empty
 
 ## Format and stability
 
-The normative schema is [api-contract-manifest-v2.schema.json](../schemas/api-contract-manifest-v1.schema.json). A representative output is committed at [api-contract-manifest-v2.json](../../tests/fixtures/api-contract-manifest-v1.json).
+The normative schema is [api-contract-manifest-v2.schema.json](../schemas/api-contract-manifest-v2.schema.json). A representative output is committed at [api-contract-manifest-v2.json](../../tests/fixtures/api-contract-manifest-v2.json).
 
 Top-level fields:
 
