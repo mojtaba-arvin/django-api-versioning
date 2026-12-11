@@ -96,6 +96,26 @@ def test_registry_lifecycle_store_registration_is_idempotent_and_conflict_safe()
         store.register("orders", 2, deprecated_at="2026-01-01T00:00:00Z")
 
 
+def test_registry_lifecycle_store_conflicts_on_different_migration_metadata():
+    store = EndpointLifecycleStore()
+    store.register(
+        "orders",
+        2,
+        deprecated_at="2027-01-01T00:00:00Z",
+        replacement_version=3,
+        migration_summary="Use v3.",
+    )
+
+    with pytest.raises(VersioningError, match="Conflicting endpoint lifecycle"):
+        store.register(
+            "orders",
+            2,
+            deprecated_at="2027-01-01T00:00:00Z",
+            replacement_version=3,
+            migration_summary="Use another migration.",
+        )
+
+
 @pytest.mark.parametrize(
     ("logical_endpoint", "version", "kwargs", "error"),
     [
