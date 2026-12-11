@@ -1,6 +1,6 @@
 # API contract manifest v2
 
-The API contract manifest is a deterministic JSON projection of the routing and endpoint-lifecycle facts already held by a `UrlRegistry`. It is designed for review, CI artifacts, and automated consumers—including coding agents—without exposing Python implementation details or requiring a live metadata endpoint.
+The API contract manifest is a deterministic JSON projection of the routing, endpoint-lifecycle, and advisory migration facts already held by a `UrlRegistry`. It is designed for review, CI artifacts, and automated consumers—including coding agents—without exposing Python implementation details or requiring a live metadata endpoint.
 
 The manifest is **not OpenAPI** and does not describe serializers, request/response schemas, authorization, tenant scope, business rules, or runtime semantics. Use the consumer application's version-specific OpenAPI documents for representation contracts and request-level tests for runtime behavior.
 
@@ -67,7 +67,7 @@ Use the three evidence sources together:
 2. **Representation/schema:** generate a separate OpenAPI document for each concrete API version using the consumer's schema tooling (for example drf-spectacular). Continue using the existing `assert_schema_snapshot()` and `oasdiff` workflow.
 3. **Runtime semantics:** the consuming application must test actual requests for validation, authorization, tenant isolation, response bodies, error semantics, persistence, side effects, and business invariants.
 
-A passing manifest comparison proves only that the reviewed routing/lifecycle projection has not drifted. It does not prove schema compatibility or semantic backward compatibility.
+A passing manifest comparison proves only that the reviewed routing/lifecycle/migration projection has not drifted. It does not prove schema compatibility or semantic backward compatibility.
 
 ## Guard a reviewed baseline
 
@@ -88,7 +88,7 @@ Baseline creation and refresh are deliberately separate from check mode:
 
 ```python
 assert_api_contract_manifest_snapshot(
-    ".contracts/api-contract-manifest-v1.json",
+    ".contracts/api-contract-manifest-v2.json",
     update=True,
     strict=False,
 )
