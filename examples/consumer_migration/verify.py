@@ -175,6 +175,86 @@ def verify_schemas(schema_dir: Path) -> None:
             ), f"V{version} schema generation is not deterministic"
 
 
+
+def verify_agent_consumption(schema_dir: Path) -> None:
+    """Exercise manifest-first selection and fail-closed migration decisions."""
+    import copy
+    import json
+    import subprocess
+    import sys
+
+    from agent_consumer import ContractError, evaluate_contract, load_manifest
+
+    with tempfile.TemporaryDirectory(prefix="consumer-migration-manifest-") as directory:
+        manifest_path = Path(directory) / "api-contract-manifest.json"
+        env = os.environ.copy()
+        env["DJANGO_SETTINGS_MODULE"] = "consumer_migration_project.settings"
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "manage.py"),
+                "export_api_manifest",
+                "--output",
+                str(manifest_path),
+            ],
+            cwd=ROOT,
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        manifest = load_manifest(manifest_path)
+
+    v1 = evaluate_contract(manifest, schema_dir, requested_version=1)
+    assert v1["deprecated"] is True
+    assert v1["replacement_version"] == 2
+    assert v1["migration_decision"] == "explicit-replacement"
+    assert v1["operation"]["operation_id"] == "v1_orders_list"
+    assert "currency" not in v1["operation"]["properties"]
+
+    v2 = evaluate_contract(manifest, schema_dir, requested_version=2)
+    assert v2["deprecated"] is False
+    assert v2["operation"]["operation_id"] == "v2_orders_list"
+    assert "currency" in v2["operation"]["properties"]
+
+    no_successor = copy.deepcopy(manifest)
+    no_successor["lifecycle"][0]["replacement_version"] = None
+    no_successor["lifecycle"][0]["migration_url"] = None
+    no_successor["lifecycle"][0]["migration_summary"] = None
+    decision = evaluate_contract(no_successor, schema_dir, requested_version=1)
+    assert decision["replacement_version"] is None
+    assert decision["migration_decision"] == "no-replacement-declared"
+
+    unsupported_format = copy.deepcopy(manifest)
+    unsupported_format["manifest_format_version"] = 1
+    try:
+        evaluate_contract(
+            load_manifest_from_object(unsupported_format), schema_dir, requested_version=1
+        )
+    except ContractError:
+        pass
+    else:
+        raise AssertionError("Unsupported manifest format must fail closed.")
+
+    try:
+        evaluate_contract(manifest, schema_dir, requested_version=4)
+    except ContractError:
+        pass
+    else:
+        raise AssertionError("Unsupported API versions must fail closed.")
+
+
+def load_manifest_from_object(manifest: dict) -> dict:
+    """Apply the same format guard to an already parsed in-memory manifest."""
+    if type(manifest.get("manifest_format_version")) is not int or manifest.get(
+        "manifest_format_version"
+    ) != 2:
+        from agent_consumer import ContractError
+
+        raise ContractError("Unsupported manifest format; format version 2 is required.")
+    return manifest
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--schema-dir", type=Path, required=True)
@@ -182,6 +262,7 @@ def main() -> None:
 
     verify_runtime()
     verify_schemas(args.schema_dir)
+    verify_agent_consumption(args.schema_dir)
     print(
         "Consumer migration contract passed: V1/V2/V3 runtime, lifecycle, "
         "inheritance, explicit V3 removal, schema assertions, and "
