@@ -178,7 +178,7 @@ Document how an agent or automated client should combine the manifest (version/r
 
 ### M5 — Optional MCP adapter evaluation
 
-Only after the manifest schema stabilizes, evaluate MCP as one possible transport. The outcome may be a separate adapter/package or a documented no-go. Proceed to implementation only if a concrete use case justifies the protocol dependency, server lifecycle, transport/authentication model, and maintenance cost.
+Completed as a documented **no-go** on 2026-12-11. The merged manifest v2 and M4 consumer satisfy the repository-local agent workflow through direct JSON/OpenAPI artifacts. No concrete remote-discovery use case justifies an MCP server, transport/authentication lifecycle, or maintenance cost. See [the MCP adapter evaluation](mcp-adapter-evaluation.md). Reopen only when a consumer demonstrates a material remote-discovery or permission-filtering need.
 
 ## Decision constraints
 
