@@ -296,7 +296,7 @@ def validate_distribution_metadata(
                 ]
                 if len(members) != 1:
                     raise VerificationError(
-                        "Sdist must contain exactly one PKG-INFO file."
+                        "Sdist must contain exactly one root-level PKG-INFO file."
                     )
                 stream = archive.extractfile(members[0])
                 if stream is None:
