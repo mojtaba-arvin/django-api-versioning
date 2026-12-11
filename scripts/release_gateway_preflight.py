@@ -109,6 +109,7 @@ def validate_release_inputs(version: str, expected_sha: str) -> None:
         )
 
     print(f"Source SHA: {expected_sha}")
+    print(f"Remote main: {expected_sha}")
     print(f"Version: {version}")
     print(f"Changelog: {len(notes.splitlines())} non-empty release-note lines")
     print(f"Remote tag: {tag} is absent")
