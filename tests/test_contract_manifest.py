@@ -239,6 +239,42 @@ def test_manifest_includes_decorator_inherited_versions(version_range):
     assert {route["logical_endpoint"] for route in routes} == {"inherited/"}
 
 
+def test_migration_metadata_isolated_between_registries(version_range):
+    first = UrlRegistry()
+    second = UrlRegistry()
+    for target in (first, second):
+        target.register(
+            "api/v1/orders/",
+            _view,
+            source_version=1,
+            route_version=1,
+            logical_endpoint="orders",
+        )
+
+    first.register_endpoint_lifecycle(
+        "orders",
+        1,
+        deprecated_at="2026-02-01T00:00:00Z",
+        replacement_version=2,
+        migration_summary="First registry guidance.",
+    )
+    second.register_endpoint_lifecycle(
+        "orders",
+        1,
+        deprecated_at="2026-02-01T00:00:00Z",
+        replacement_version=3,
+        migration_summary="Second registry guidance.",
+    )
+
+    first_record = build_api_contract_manifest(first)["lifecycle"][0]
+    second_record = build_api_contract_manifest(second)["lifecycle"][0]
+
+    assert first_record["replacement_version"] == 2
+    assert first_record["migration_summary"] == "First registry guidance."
+    assert second_record["replacement_version"] == 3
+    assert second_record["migration_summary"] == "Second registry guidance."
+
+
 def test_decorator_lifecycle_api_accepts_migration_metadata(version_range):
     target = UrlRegistry()
 
