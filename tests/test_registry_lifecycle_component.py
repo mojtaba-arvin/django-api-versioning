@@ -378,9 +378,7 @@ def test_legacy_lifecycle_declaration_keeps_migration_metadata_empty():
 def test_registry_lifecycle_store_rejects_empty_and_invalid_port_migration_urls():
     from django_api_versioning.lifecycle_metadata import _parse_migration_url
 
-    with pytest.raises(
-        VersioningError, match="HTTPS URL or safe relative reference"
-    ):
+    with pytest.raises(VersioningError, match="HTTPS URL or safe relative reference"):
         _parse_migration_url("")
 
     with pytest.raises(VersioningError, match="valid port"):
