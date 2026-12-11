@@ -51,6 +51,18 @@ def validate_release_inputs(version: str, expected_sha: str) -> None:
             f"workflow event {workflow_sha!r}."
         )
 
+    remote_main = _run("git", "ls-remote", "origin", "refs/heads/main").split()
+    if (
+        len(remote_main) != 2
+        or remote_main[1] != "refs/heads/main"
+        or remote_main[0] != expected_sha
+    ):
+        observed = remote_main[0] if remote_main else "unavailable"
+        raise PreflightError(
+            f"Protected main moved or could not be verified: expected {expected_sha}, "
+            f"remote main {observed}."
+        )
+
     project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
     actual_version = project.get("project", {}).get("version")
     if actual_version != version:
