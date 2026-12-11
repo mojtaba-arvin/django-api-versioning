@@ -315,3 +315,23 @@ def test_registry_lifecycle_store_accepts_safe_migration_metadata(monkeypatch):
     assert metadata.replacement_version == 3
     assert metadata.migration_url == "https://docs.example.com/migrations/orders-v3"
     assert metadata.migration_summary == "Move clients to the v3 order contract."
+
+
+def test_legacy_lifecycle_declaration_keeps_migration_metadata_empty():
+    store = EndpointLifecycleStore()
+    owner = object()
+    store.register(
+        "orders",
+        2,
+        deprecated_at="2027-01-01T00:00:00Z",
+        sunset="2027-06-01T00:00:00Z",
+        owner=owner,
+    )
+
+    result = store.get(operation(owner=owner))
+
+    assert result.deprecated_at is not None
+    assert result.sunset is not None
+    assert result.replacement_version is None
+    assert result.migration_url is None
+    assert result.migration_summary is None
