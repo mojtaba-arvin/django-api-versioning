@@ -151,6 +151,8 @@ def test_registry_lifecycle_store_invalidation_respects_owner_and_preserved_vers
             "orders",
             version,
             deprecated_at=f"202{version}-01-01T00:00:00Z",
+            replacement_version=version + 1,
+            migration_summary=f"Move from version {version}.",
             owner=owner,
         )
     store.register(
@@ -170,6 +172,7 @@ def test_registry_lifecycle_store_invalidation_respects_owner_and_preserved_vers
     assert ("orders", 2, None, None, owner) in store.records
     assert ("orders", 3, None, None, owner) not in store.records
     assert ("orders", 4, None, None, owner) in store.records
+    assert store.records[("orders", 4, None, None, owner)].replacement_version == 5
     assert ("orders", 3, None, None, other_owner) in store.records
 
 
