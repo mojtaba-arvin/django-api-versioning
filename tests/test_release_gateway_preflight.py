@@ -34,7 +34,7 @@ class ReleaseGatewayPreflightTests(unittest.TestCase):
         with patch.object(
             preflight,
             "_run",
-            side_effect=["a" * 40, ""],
+            side_effect=["a" * 40, "a" * 40, ""],
         ):
             preflight.validate_release_inputs("1.6.0", "a" * 40)
 
@@ -46,6 +46,15 @@ class ReleaseGatewayPreflightTests(unittest.TestCase):
         with self.assertRaises(preflight.PreflightError):
             preflight.validate_release_inputs("1.6.0", "abc123")
 
+    def test_rejects_remote_main_moving_after_dispatch(self) -> None:
+        with patch.object(
+            preflight,
+            "_run",
+            side_effect=["a" * 40, "b" * 40],
+        ):
+            with self.assertRaisesRegex(preflight.PreflightError, "main moved"):
+                preflight.validate_release_inputs("1.6.0", "a" * 40)
+
     def test_rejects_checkout_sha_mismatch(self) -> None:
         with patch.object(preflight, "_run", return_value="b" * 40):
             with self.assertRaisesRegex(preflight.PreflightError, "Source mismatch"):
@@ -55,7 +64,7 @@ class ReleaseGatewayPreflightTests(unittest.TestCase):
         with patch.object(
             preflight,
             "_run",
-            side_effect=["a" * 40, "tag-object refs/tags/v1.6.0"],
+            side_effect=["a" * 40, "a" * 40, "tag-object refs/tags/v1.6.0"],
         ):
             with self.assertRaisesRegex(preflight.PreflightError, "already exists"):
                 preflight.validate_release_inputs("1.6.0", "a" * 40)
