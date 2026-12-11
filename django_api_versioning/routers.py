@@ -279,8 +279,11 @@ class VersionedRouter:
         methods: list[str] | None = None,
         deprecated_at: str | None = None,
         sunset: str | None = None,
+        replacement_version: int | None = None,
+        migration_url: str | None = None,
+        migration_summary: str | None = None,
     ) -> None:
-        """Declare lifecycle metadata for one concrete DRF route version.
+        """Declare lifecycle and optional migration metadata for one DRF route version.
 
         ``action`` scopes the declaration to a ViewSet action. ``methods``
         optionally narrows it to HTTP methods; each method is resolved through
@@ -346,6 +349,9 @@ class VersionedRouter:
                 action=normalized_action,
                 deprecated_at=deprecated_at,
                 sunset=sunset,
+                replacement_version=replacement_version,
+                migration_url=migration_url,
+                migration_summary=migration_summary,
                 owner=self._registry_owner,
             )
             return
@@ -362,6 +368,9 @@ class VersionedRouter:
             registrations,
             deprecated_at,
             sunset,
+            replacement_version,
+            migration_url,
+            migration_summary,
             self._registry_owner,
         )
 
@@ -410,6 +419,9 @@ class VersionedRouter:
         registrations: list[tuple[str, str]],
         deprecated_at: str | None,
         sunset: str | None,
+        replacement_version: int | None = None,
+        migration_url: str | None = None,
+        migration_summary: str | None = None,
         owner: object | None = None,
     ) -> None:
         # The enclosing registry transaction makes the whole declaration atomic.
@@ -421,6 +433,9 @@ class VersionedRouter:
                 action=mapped_action,
                 deprecated_at=deprecated_at,
                 sunset=sunset,
+                replacement_version=replacement_version,
+                migration_url=migration_url,
+                migration_summary=migration_summary,
                 owner=owner,
             )
 
