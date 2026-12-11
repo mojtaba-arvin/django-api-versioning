@@ -164,6 +164,9 @@ The target workflow checks the exact protected \`main\` SHA, static package vers
 - The exact target workflow run reaches \`completed\` with \`conclusion: success\`.
 - Its \`head_sha\` equals the approved merge SHA and its run name contains the Gateway request ID.
 - The workflow's summary identifies the same package version and source SHA.
+- The workflow independently re-reads `refs/heads/main` and requires it still to equal the expected SHA.
+
+Immediately before submitting the tag request, read `main` again and require the same SHA. If `main` moved after preflight, do not tag the old commit; reconcile the new main state and rerun the repository-owned preflight for the intended release source.
 
 If the workflow is stale, uncorrelated, cancelled, or unsuccessful, stop. Do not create a tag or retry under a new request ID until the existing run has been reconciled.
 
