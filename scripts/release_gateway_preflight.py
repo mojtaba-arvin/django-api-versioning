@@ -7,8 +7,12 @@ import os
 import re
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10 is part of the supported test matrix.
+    import tomli as tomllib
 
 
 class PreflightError(RuntimeError):
@@ -27,13 +31,20 @@ def _run(*command: str) -> str:
 
 
 def validate_release_inputs(version: str, expected_sha: str) -> None:
-    if not re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version):
+    version_pattern = (
+        r"(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)"
+    )
+    if not re.fullmatch(version_pattern, version):
         raise PreflightError(f"Expected a stable X.Y.Z version, got {version!r}.")
     if not re.fullmatch(r"[0-9a-f]{40}", expected_sha):
-        raise PreflightError("expected_sha must be a full lowercase 40-character commit SHA.")
+        raise PreflightError(
+            "expected_sha must be a full lowercase 40-character commit SHA."
+        )
 
     if os.environ.get("GITHUB_REF") != "refs/heads/main":
-        raise PreflightError("Release preflight must run from the protected main branch.")
+        raise PreflightError(
+            "Release preflight must run from the protected main branch."
+        )
     actual_sha = _run("git", "rev-parse", "HEAD")
     workflow_sha = os.environ.get("GITHUB_SHA")
     if actual_sha != expected_sha or workflow_sha != expected_sha:
@@ -58,15 +69,30 @@ def validate_release_inputs(version: str, expected_sha: str) -> None:
         )
     start = starts[0]
     end = next(
-        (index for index in range(start + 1, len(lines)) if lines[index].startswith("## ")),
+        (
+            index
+            for index in range(start + 1, len(lines))
+            if lines[index].startswith("## ")
+        ),
         len(lines),
     )
-    notes = "\n".join(lines[start + 1 : end]).strip()
-    if not notes or not any(line.lstrip().startswith(("-", "*")) for line in notes.splitlines()):
-        raise PreflightError("The release changelog section must contain non-empty release notes.")
+    notes = "\\n".join(lines[start + 1 : end]).strip()
+    if not notes or not any(
+        line.lstrip().startswith(("-", "*")) for line in notes.splitlines()
+    ):
+        raise PreflightError(
+            "The release changelog section must contain non-empty release notes."
+        )
 
     tag = f"v{version}"
-    remote = _run("git", "ls-remote", "--tags", "origin", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}")
+    remote = _run(
+        "git",
+        "ls-remote",
+        "--tags",
+        "origin",
+        f"refs/tags/{tag}",
+        f"refs/tags/{tag}^{{}}",
+    )
     if remote:
         raise PreflightError(
             f"Remote tag {tag} already exists; refusing to overwrite or reuse it automatically."
