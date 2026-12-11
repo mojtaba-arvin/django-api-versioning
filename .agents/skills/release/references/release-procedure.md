@@ -135,6 +135,10 @@ git ls-remote --exit-code --tags origin "refs/tags/v$NEW_VERSION" >/dev/null 2>&
 }
 \`\`\`
 
+Before any Gateway request, read `.github/agent-gateway.json` and use its repository ID, App ID, immutable `gateway_ref`, and `gateway_skill_version` to load and qualify the configured Gateway. Do not infer or substitute a Gateway owner/repository/ref. Use GH-022 to qualify this exact target installation for `contents:write`, `actions:write`, and `administration:write`; if qualification is missing or stale, stop before dispatch.
+
+For protected release tags (`refs/tags/v*`), Gateway GH-007 conditionally requests `administration:write` in addition to `contents:write` for the target-scoped App token. This lets GitHub evaluate the existing RepositoryRole:admin creation authorization without adding a bypass actor or changing the ruleset. Ordinary non-`v` tag creation remains Contents-only. If the target installation lacks the required scope or GitHub rejects the App, fail closed; do not modify rulesets.
+
 Dispatch the repository-owned \`.github/workflows/release-preflight.yml\` through the central Gateway Issue Inbox. The request uses the fixed Gateway operation \`workflow.dispatch\`; it does not select a command, script, endpoint, or release policy:
 
 \`\`\`text
@@ -191,7 +195,7 @@ gateway-request:v1
 }
 \`\`\`
 
-Gateway GH-007 creates an annotated tag object and the matching tag ref with the central GitHub App installation token, then reads both back and verifies that the annotated tag resolves to the exact approved commit. It refuses to overwrite an existing tag. Do not create a second release record through Gateway: the repository's existing tag-push publisher owns GitHub Release creation.
+Gateway GH-007 creates an annotated tag object and the matching tag ref with the central GitHub App installation token, then reads both back and verifies that the annotated tag resolves to the exact approved commit. It refuses to overwrite an existing tag. Do not create a second release record through Gateway: the repository's existing tag-push publisher owns GitHub Release creation. For `v*`, the token includes the conditionally qualified `administration:write` scope described above.
 
 The App installation token is deliberately used instead of the target workflow's \`GITHUB_TOKEN\`: a tag event created with the central App identity can trigger the existing tag-push workflow, whereas events created with \`GITHUB_TOKEN\` do not recursively trigger workflows. The Gateway performs only the Git tag/ref operation; version policy, release notes, quality evidence, artifact construction, validation, and publication remain in this repository.
 
