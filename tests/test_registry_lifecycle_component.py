@@ -203,3 +203,87 @@ def test_registry_module_preserves_historical_exception_and_settings_exports():
     assert registry_module.VersionTypeError is exceptions.VersionTypeError
     assert registry_module.VersioningError is exceptions.VersioningError
     assert registry_module.api_settings is api_settings
+
+
+def test_registry_lifecycle_store_selects_most_specific_migration_metadata(monkeypatch):
+    from django_api_versioning.settings import api_settings
+
+    monkeypatch.setattr(api_settings, "API_MIN_VERSION", 1)
+    monkeypatch.setattr(api_settings, "API_MAX_VERSION", 4)
+    store = EndpointLifecycleStore()
+    owner = object()
+    store.register(
+        "orders:order-list",
+        2,
+        deprecated_at="2027-01-01T00:00:00Z",
+        replacement_version=3,
+        migration_summary="Endpoint-wide guidance.",
+        owner=owner,
+    )
+    store.register(
+        "orders:order-list",
+        2,
+        action="list",
+        deprecated_at="2027-01-01T00:00:00Z",
+        replacement_version=4,
+        migration_url="docs/orders-v4.md",
+        migration_summary="Action-specific guidance.",
+        owner=owner,
+    )
+
+    result = store.get(operation(owner=owner))
+
+    assert result.replacement_version == 4
+    assert result.migration_url == "docs/orders-v4.md"
+    assert result.migration_summary == "Action-specific guidance."
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"replacement_version": True}, "replacement_version must be an integer"),
+        ({"replacement_version": 2}, "must be greater than its deprecated version"),
+        ({"replacement_version": 5}, "within API_MIN_VERSION and API_MAX_VERSION"),
+        ({"migration_url": "http://docs.example.com/migrate"}, "HTTPS URL"),
+        ({"migration_url": "//evil.example.com/path"}, "safe relative reference"),
+        ({"migration_url": "../private.md"}, "safe relative reference"),
+        ({"migration_url": "javascript:alert(1)"}, "HTTPS without embedded credentials"),
+        ({"migration_summary": "   "}, "non-empty string"),
+        ({"migration_summary": "x" * 501}, "at most 500 characters"),
+    ],
+)
+def test_registry_lifecycle_store_rejects_unsafe_migration_metadata(
+    monkeypatch, kwargs, message
+):
+    from django_api_versioning.settings import api_settings
+
+    monkeypatch.setattr(api_settings, "API_MIN_VERSION", 1)
+    monkeypatch.setattr(api_settings, "API_MAX_VERSION", 4)
+    with pytest.raises(VersioningError, match=message):
+        EndpointLifecycleStore().register(
+            "orders",
+            2,
+            deprecated_at="2027-01-01T00:00:00Z",
+            **kwargs,
+        )
+
+
+def test_registry_lifecycle_store_accepts_safe_migration_metadata(monkeypatch):
+    from django_api_versioning.settings import api_settings
+
+    monkeypatch.setattr(api_settings, "API_MIN_VERSION", 1)
+    monkeypatch.setattr(api_settings, "API_MAX_VERSION", 4)
+    store = EndpointLifecycleStore()
+    store.register(
+        "orders",
+        2,
+        deprecated_at="2027-01-01T00:00:00Z",
+        replacement_version=3,
+        migration_url="https://docs.example.com/migrations/orders-v3",
+        migration_summary="Move clients to the v3 order contract.",
+    )
+
+    metadata = next(iter(store.records.values()))
+    assert metadata.replacement_version == 3
+    assert metadata.migration_url == "https://docs.example.com/migrations/orders-v3"
+    assert metadata.migration_summary == "Move clients to the v3 order contract."
