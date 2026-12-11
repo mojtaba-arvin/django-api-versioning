@@ -22,7 +22,7 @@ from django_api_versioning.testing import (  # noqa: E402
     assert_api_contract_manifest_snapshot,
 )
 
-SNAPSHOT = ROOT / "tests" / "fixtures" / "api-contract-manifest-v1.json"
+SNAPSHOT = ROOT / "tests" / "fixtures" / "api-contract-manifest-v2.json"
 
 
 def _view(request):
@@ -61,6 +61,11 @@ def main() -> None:
         method=" get ",
         deprecated_at="2026-01-02T03:04:05+03:30",
         sunset="2026-12-01T00:00:00Z",
+        replacement_version=2,
+        migration_url="guides/orders-v2.md#consumer-changes",
+        migration_summary=(
+            "Use the v2 order representation and confirm the new required fields."
+        ),
     )
     registry.remove("never-registered", 3)
 
