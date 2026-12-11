@@ -321,7 +321,7 @@ def test_legacy_lifecycle_declaration_keeps_migration_metadata_empty():
     store = EndpointLifecycleStore()
     owner = object()
     store.register(
-        "orders",
+        "orders:order-list",
         2,
         deprecated_at="2027-01-01T00:00:00Z",
         sunset="2027-06-01T00:00:00Z",
