@@ -234,6 +234,7 @@ def test_manifest_includes_versioned_drf_router_and_action_lifecycle(version_ran
         "order-list",
         version=1,
         action="list",
+        methods=["GET"],
         deprecated_at="2026-02-01T00:00:00Z",
         replacement_version=3,
         migration_url="https://docs.example.com/orders/v3",
@@ -253,7 +254,7 @@ def test_manifest_includes_versioned_drf_router_and_action_lifecycle(version_ran
         {
             "logical_endpoint": "orders:order-list",
             "version": 1,
-            "method": None,
+            "method": "GET",
             "action": "list",
             "deprecated_at": "2026-02-01T00:00:00Z",
             "sunset": None,
