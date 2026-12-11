@@ -110,11 +110,11 @@ Independently inspect CodeQL results for package or website source changes. A fa
 
 Merge the PR through GitHub only after applicable checks pass. Never push the release branch directly to `main`.
 
-## 6. Tag the exact merged commit
+## 6. Run the repository-owned release preflight
 
-After merge, fetch `main` and obtain the PR merge commit SHA:
+After merge, fetch \`main\` and obtain the PR merge commit SHA:
 
-```bash
+\`\`\`bash
 PR_NUMBER="123"
 git fetch origin main --tags
 MERGE_SHA=$(gh pr view "$PR_NUMBER" --json mergeCommit --jq '.mergeCommit.oid')
@@ -123,54 +123,89 @@ git merge-base --is-ancestor "$MERGE_SHA" origin/main || {
   echo "Release PR merge commit is not on origin/main; stop."
   exit 1
 }
-```
+\`\`\`
 
-Verify that the exact merge commit contains the requested package version:
+Verify that the exact merge commit contains the requested package version and that the target tag is absent:
 
-```bash
+\`\`\`bash
 git show "$MERGE_SHA:pyproject.toml" | grep -E '^version[[:space:]]*='
-```
-
-If it does not equal `NEW_VERSION`, stop. Verify the tag remains absent, then create an annotated tag on the exact merge commit:
-
-```bash
-git tag -a "v$NEW_VERSION" "$MERGE_SHA" -m "Release v$NEW_VERSION"
-git push origin "refs/tags/v$NEW_VERSION"
-```
-
-Push only this explicit tag. Do not use `git push --tags`. The active `Protect release tags` ruleset must reject tag updates/deletion and restrict bypass to repository administrators.
-
-Verify the remote annotated tag object:
-
-```bash
-LOCAL_TAG_SHA=$(git rev-parse "refs/tags/v$NEW_VERSION")
-REMOTE_TAG_SHA=$(git ls-remote origin "refs/tags/v$NEW_VERSION" | awk '{print $1}')
-test -n "$REMOTE_TAG_SHA" && test "$LOCAL_TAG_SHA" = "$REMOTE_TAG_SHA" || {
-  echo "Remote tag verification failed"; exit 1;
+git ls-remote --exit-code --tags origin "refs/tags/v$NEW_VERSION" >/dev/null 2>&1 && {
+  echo "Remote release tag already exists; stop."
+  exit 1
 }
-```
+\`\`\`
 
-## 7. Verify publication and create the GitHub release
+Dispatch the repository-owned \`.github/workflows/release-preflight.yml\` through the central Gateway Issue Inbox. The request uses the fixed Gateway operation \`workflow.dispatch\`; it does not select a command, script, endpoint, or release policy:
 
-The v* tag triggers `.github/workflows/publish.yml`. Before building or publishing, the tag workflow recomputes the Deep Quality, OpenAPI consumer-contract, and compatibility fingerprints from the tagged source and searches successful CI runs for matching 90-day evidence artifacts. It does not rerun mutation/fuzz campaigns, the OpenAPI consumer contract, or the full matrix when equivalent evidence exists. Missing or mismatched evidence blocks publication; use the manual workflow-dispatch recovery commands in the [CI execution architecture](../../../../docs/quality/ci-execution-architecture.md) to create fresh evidence. The tag workflow then builds and validates wheel/sdist from the exact tag, smoke-tests the installed wheel, verifies distribution boundaries and reproducibility, and publishes those verified artifacts to PyPI using trusted publishing. The publish job alone receives `id-token: write`.
-Do not announce success while the workflow is pending or failed. Verify the exact version endpoint:
+\`\`\`text
+gateway-request:v1
+{
+  "schema_version": 1,
+  "request_id": "django-release-preflight-<unique-id>",
+  "operation": "workflow.dispatch",
+  "target": {
+    "repository": "mojtaba-arvin/django-api-versioning"
+  },
+  "params": {
+    "workflow": "release-preflight.yml",
+    "ref": "main",
+    "inputs": {
+      "version": "X.Y.Z",
+      "expected_sha": "<full-merge-sha>"
+    },
+    "request_id_input": "gateway_request_id"
+  }
+}
+\`\`\`
 
-```bash
-curl -fsS "https://pypi.org/p/django-api-versioning/$NEW_VERSION/json" \
-  | python -c 'import json,sys; print(json.load(sys.stdin)["info"]["version"])'
-```
+The target workflow checks the exact protected \`main\` SHA, static package version, dated non-empty changelog section, absent remote tag, \`uv.lock\`, fail-closed PyPI state, and source-matched deep-quality/compatibility/OpenAPI evidence. Require all of the following before creating a tag:
 
-The returned version must equal `NEW_VERSION`. Checking only the package's latest-version endpoint is insufficient.
+- Gateway returns a correlated dispatch result, not \`dispatched_unmatched\` or an ambiguous/partial result.
+- The exact target workflow run reaches \`completed\` with \`conclusion: success\`.
+- Its \`head_sha\` equals the approved merge SHA and its run name contains the Gateway request ID.
+- The workflow's summary identifies the same package version and source SHA.
 
-After PyPI confirms the version, create and verify the GitHub release if `gh` is authenticated:
+If the workflow is stale, uncorrelated, cancelled, or unsuccessful, stop. Do not create a tag or retry under a new request ID until the existing run has been reconciled.
 
-```bash
-gh release create "v$NEW_VERSION" --title "v$NEW_VERSION" --generate-notes
-gh release view "v$NEW_VERSION" --json tagName,isDraft,url
-```
+## 7. Create the exact annotated tag through Gateway and verify publication
 
-If GitHub Release creation is unavailable, report the manual URL:
-`https://github.com/mojtaba-arvin/django-api-versioning/releases/new?tag=vX.Y.Z`
+After the preflight succeeds, submit a second Gateway Issue Inbox request using \`rest.tags.create\`:
+
+\`\`\`text
+gateway-request:v1
+{
+  "schema_version": 1,
+  "request_id": "django-release-tag-<unique-id>",
+  "operation": "rest.tags.create",
+  "target": {
+    "repository": "mojtaba-arvin/django-api-versioning"
+  },
+  "params": {
+    "tag": "vX.Y.Z",
+    "target_sha": "<same-full-merge-sha>",
+    "message": "Release vX.Y.Z"
+  }
+}
+\`\`\`
+
+Gateway GH-007 creates an annotated tag object and the matching tag ref with the central GitHub App installation token, then reads both back and verifies that the annotated tag resolves to the exact approved commit. It refuses to overwrite an existing tag. Do not create a second release record through Gateway: the repository's existing tag-push publisher owns GitHub Release creation.
+
+The App installation token is deliberately used instead of the target workflow's \`GITHUB_TOKEN\`: a tag event created with the central App identity can trigger the existing tag-push workflow, whereas events created with \`GITHUB_TOKEN\` do not recursively trigger workflows. The Gateway performs only the Git tag/ref operation; version policy, release notes, quality evidence, artifact construction, validation, and publication remain in this repository.
+
+The active \`Protect release tags\` ruleset remains authoritative. Never add a bypass actor, weaken tag protection, move/delete a tag, or force-push. If GitHub rejects the App's tag creation under the target's ruleset, stop with no publication and reconcile the authorization path without weakening the ruleset.
+
+The new tag triggers \`.github/workflows/publish.yml\`. Verify the exact run before reporting success:
+
+- Workflow path/name is the existing \`publish.yml\` publisher.
+- Event is the tag push for exactly \`vX.Y.Z\`.
+- \`head_sha\` equals the approved merge SHA and the run reaches \`completed\` with \`conclusion: success\`.
+- The publisher verifies the annotated tag, tag/package version match, main ancestry, source-matched evidence, reproducible distributions, isolated wheel smoke test, and distribution boundaries.
+- The PyPI version-specific endpoint returns exactly \`X.Y.Z\`.
+- The GitHub Release exists for the same tag and is not a stale or unrelated release.
+
+The publisher performs Trusted Publishing/OIDC and creates the GitHub Release after PyPI publication. Do not create a duplicate release manually or announce success while the publisher is pending/failed.
+
+The Gateway's separate \`agent-release:v1\` executor is intentionally not used for this procedure. This repository owns the release workflow and policy; Gateway is only the scoped GitHub operation adapter.
 
 ## 8. Report
 
