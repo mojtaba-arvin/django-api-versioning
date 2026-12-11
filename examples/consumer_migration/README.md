@@ -55,3 +55,33 @@ To update a snapshot intentionally, generate all three candidate schemas, inspec
 The runtime tests prove actual HTTP behavior for V1/V2/V3, inherited actions, removed actions, deprecation headers, and 410 retirement. The generated schemas prove the documented per-version route and serializer shapes. They do not prove that arbitrary business semantics are backward-compatible; those require domain-specific contract tests and production migration telemetry.
 
 All framework and schema-generator versions are pinned in this example's `requirements.txt` so schema changes are deliberate and reproducible.
+
+
+## Agent-safe contract consumption
+
+The example also exports the package-owned routing/lifecycle manifest and evaluates it together with the version-specific OpenAPI documents. Generate the schemas and run the complete verification as shown above; the verification exports the manifest through the real Django management command.
+
+A consumer must request a concrete API version. It must not choose the highest available version or infer a successor from route similarity. The deterministic evaluator:
+
+1. Requires manifest format v2 and validates the configured API version range.
+2. Confirms the requested logical operation is active in that version.
+3. Checks the matching OpenAPI operation and the expected response properties.
+4. Reads only maintainer-authored lifecycle metadata for the exact operation/version.
+5. Validates an explicitly declared replacement against the manifest and its OpenAPI document. If no replacement is declared, it returns `no-replacement-declared` and does not guess.
+
+Run the evaluator directly after exporting a manifest:
+
+```bash
+python examples/consumer_migration/manage.py export_api_manifest \
+  --output /tmp/api-contract-manifest.json
+python examples/consumer_migration/agent_consumer.py \
+  --manifest /tmp/api-contract-manifest.json \
+  --schema-dir /tmp/consumer-migration-schemas \
+  --version 1
+```
+
+Example consumer instruction block:
+
+> Treat the manifest as routing/lifecycle metadata, not as a complete API specification. Select only the explicitly requested supported version. Verify the operation and response representation in that version's OpenAPI document. Follow a migration target only when the exact lifecycle record explicitly declares one; otherwise stop and request maintainer guidance. Do not infer authorization, tenant isolation, validation, side effects, error semantics, or business compatibility from either artifact. Require application-owned request-level tests for those properties.
+
+The evaluator is a deterministic example, not an LLM, model-accuracy claim, or substitute for consumer-specific authorization and semantic tests. Manifest summaries and URLs are untrusted descriptive metadata.
