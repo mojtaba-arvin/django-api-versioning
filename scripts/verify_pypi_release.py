@@ -286,11 +286,17 @@ def validate_distribution_metadata(
                 members = [
                     member
                     for member in archive.getmembers()
-                    if member.isfile() and PurePosixPath(member.name).name == "PKG-INFO"
+                    if (
+                        member.isfile()
+                        and not PurePosixPath(member.name).is_absolute()
+                        and len(PurePosixPath(member.name).parts) == 2
+                        and PurePosixPath(member.name).parts[0] not in {".", ".."}
+                        and PurePosixPath(member.name).parts[1] == "PKG-INFO"
+                    )
                 ]
                 if len(members) != 1:
                     raise VerificationError(
-                        "Sdist must contain exactly one PKG-INFO file."
+                        "Sdist must contain exactly one root-level PKG-INFO file."
                     )
                 stream = archive.extractfile(members[0])
                 if stream is None:

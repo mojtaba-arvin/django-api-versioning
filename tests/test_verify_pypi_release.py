@@ -201,9 +201,35 @@ class DistributionMetadataTests(unittest.TestCase):
                 info = tarfile.TarInfo("django_api_versioning-1.5.0/PKG-INFO")
                 info.size = len(metadata)
                 archive.addfile(info, io.BytesIO(metadata))
+                nested_info = tarfile.TarInfo(
+                    "django_api_versioning-1.5.0/docs/PKG-INFO"
+                )
+                nested_info.size = len(metadata)
+                archive.addfile(nested_info, io.BytesIO(metadata))
             validate_distribution_metadata(
                 path, "sdist", "django-api-versioning", "1.5.0"
             )
+
+    def test_sdist_requires_one_root_level_pkg_info(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "package.tar.gz"
+            metadata = (
+                b"Metadata-Version: 2.1\\n"
+                b"Name: django-api-versioning\\n"
+                b"Version: 1.5.0\\n"
+            )
+            with tarfile.open(path, "w:gz") as archive:
+                nested_info = tarfile.TarInfo(
+                    "django_api_versioning-1.5.0/docs/PKG-INFO"
+                )
+                nested_info.size = len(metadata)
+                archive.addfile(nested_info, io.BytesIO(metadata))
+            with self.assertRaisesRegex(
+                VerificationError, "exactly one root-level PKG-INFO"
+            ):
+                validate_distribution_metadata(
+                    path, "sdist", "django-api-versioning", "1.5.0"
+                )
 
     def test_wrong_distribution_version_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
