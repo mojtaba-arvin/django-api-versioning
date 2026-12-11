@@ -218,7 +218,12 @@ def test_removed_endpoint_reintroduction_does_not_inherit_migration_metadata(
     )
 
     manifest = build_api_contract_manifest(target)
-    assert [route["version"] for route in manifest["routes"] if route["state"] == "active"] == [3]
+    active_versions = [
+        route["version"]
+        for route in manifest["routes"]
+        if route["state"] == "active"
+    ]
+    assert active_versions == [3]
     assert manifest["lifecycle"] == []
 
 
