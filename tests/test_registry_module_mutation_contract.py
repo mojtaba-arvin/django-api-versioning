@@ -12,11 +12,10 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
     module = importlib.import_module("django_api_versioning.registry")
     original_module_state = module.__dict__.copy()
     try:
-        # The mutmut configuration runs the full suite in a fresh pytest
-        # process for this module-level initializer line. The module import
-        # itself therefore executes the active mutant before this assertion;
-        # do not reload or recompile the source here, which would mask it.
-        reloaded = module
+        # Reload in this process so the module-level initializer is executed
+        # under the active mutation. Restore the original namespace below to
+        # avoid leaking reloaded classes into tests that imported the module.
+        reloaded = importlib.reload(module)
         expected_attributes = (
             "_django_api_versioning_source_version",
             "_django_api_versioning_route_version",
