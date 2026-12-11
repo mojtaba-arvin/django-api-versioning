@@ -22,8 +22,9 @@ Use only when the user explicitly authorizes a concrete package version, such as
 3. Prepare the version bump, dated changelog entry, and approved documentation updates as one coherent change.
 4. Push the release branch with `.claude/push.sh` and open a PR targeting `main`.
 5. Require the always-running `PR gate` to pass for the exact latest PR head SHA. The gate invokes every path-relevant reusable workflow; a skipped child job is acceptable only when the path classifier marks that scope unchanged. Independently inspect CodeQL results for source changes and fix newly introduced actionable findings before merge.
-6. After the PR is merged, create an annotated tag on the PR's exact merge commit on `main`, then push only that tag. The active `Protect release tags` ruleset permits the administrator role to create/update/delete `v*` tags; never bypass or weaken it.
-7. Verify the GitHub release and version-specific PyPI endpoint before reporting publication success.
+6. After the PR is merged, dispatch `.github/workflows/release-preflight.yml` through the central Gateway `workflow.dispatch` operation. Pass the approved version and exact current `main` SHA; require the correlated run to complete successfully on that SHA.
+7. Create the annotated `vX.Y.Z` tag at that exact SHA through Gateway `rest.tags.create`. Gateway performs only the Git tag/ref operation; the repository retains all release policy and logic. Never add a ruleset bypass actor, move/delete a tag, force-push, or weaken protection. If GitHub rejects the App under the active tag ruleset, stop without publishing.
+8. Verify the exact tag object/target and the tag-triggered `.github/workflows/publish.yml` run. That existing workflow remains responsible for artifact validation, PyPI OIDC publication, and GitHub Release creation. Verify the version-specific PyPI endpoint and GitHub Release before reporting publication success.
 
 ## Never
 
