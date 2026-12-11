@@ -214,7 +214,9 @@ class DistributionMetadataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "package.tar.gz"
             metadata = (
-                b"Metadata-Version: 2.1\\nName: django-api-versioning\\nVersion: 1.5.0\\n"
+                b"Metadata-Version: 2.1\\n"
+                b"Name: django-api-versioning\\n"
+                b"Version: 1.5.0\\n"
             )
             with tarfile.open(path, "w:gz") as archive:
                 nested_info = tarfile.TarInfo(
