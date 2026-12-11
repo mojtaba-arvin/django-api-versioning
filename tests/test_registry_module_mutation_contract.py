@@ -42,10 +42,9 @@ def test_registry_module_initialization_contract_is_executable_under_coverage():
         )
         assert isinstance(reloaded.registry, reloaded.UrlRegistry)
 
-        # A fresh interpreter is required for import-time mutations: reload can
-        # retain loader/module state that does not faithfully exercise the
-        # mutated checkout source. Run from the repository root so the child
-        # resolves the checkout before any installed-package fallback.
+        # Also verify that a fresh interpreter resolves the checkout rather
+        # than an installed-package fallback. The same-process reload above is
+        # the mutation-sensitive assertion for the module-level initializer.
         repository_root = Path(__file__).resolve().parents[1]
         probe = """
 import importlib
