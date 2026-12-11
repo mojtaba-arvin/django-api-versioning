@@ -125,3 +125,19 @@ set_endpoint_lifecycle(
 For DRF operations, pass the same optional fields to `VersionedRouter.set_lifecycle()`. The replacement version is explicit and must be greater than the deprecated concrete version. A deprecated endpoint may have no replacement; consumers must never infer one from a higher API version or a similar route.
 
 The manifest carries the values as advisory data. Treat `migration_summary` as untrusted text, verify the referenced OpenAPI document and runtime behavior, and keep application-owned authorization and semantic tests as the final migration evidence. Manifest v1 remains a historical format; v2 consumers must validate the format version and schema before use.
+
+
+### Negative example: no declared successor
+
+A deprecated endpoint may intentionally have no direct replacement. In that case, keep the lifecycle declaration limited to its actual facts:
+
+```python
+set_endpoint_lifecycle(
+    "legacy-export/",
+    version=1,
+    deprecated_at="2026-11-01T00:00:00Z",
+    sunset="2027-06-30T00:00:00Z",
+)
+```
+
+The manifest emits `null` for all three migration fields. A consumer must not infer that version 2 or 3 replaces this operation merely because those versions exist. If no migration is documented, the consumer should stop and ask the API maintainer or use an independently verified application-specific migration plan.
