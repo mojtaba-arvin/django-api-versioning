@@ -183,7 +183,9 @@ def verify_agent_consumption(schema_dir: Path) -> None:
 
     from agent_consumer import ContractError, evaluate_contract, load_manifest
 
-    with tempfile.TemporaryDirectory(prefix="consumer-migration-manifest-") as directory:
+    with tempfile.TemporaryDirectory(
+        prefix="consumer-migration-manifest-"
+    ) as directory:
         manifest_path = Path(directory) / "api-contract-manifest.json"
         env = os.environ.copy()
         env["DJANGO_SETTINGS_MODULE"] = "consumer_migration_project.settings"

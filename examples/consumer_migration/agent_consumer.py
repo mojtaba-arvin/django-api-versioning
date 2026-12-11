@@ -112,7 +112,9 @@ def _inspect_order_schema(schema_path: Path, version: int) -> dict[str, Any]:
     if expected is None or not expected.issubset(properties):
         raise ContractError(f"V{version} order schema does not match this consumer.")
     if properties["total"].get("type") != "string":
-        raise ContractError(f"V{version} total must retain its OpenAPI string encoding.")
+        raise ContractError(
+            f"V{version} total must retain its OpenAPI string encoding."
+        )
     return {
         "path": path,
         "method": "GET",
@@ -136,7 +138,9 @@ def evaluate_contract(
         raise ContractError("Requested API version must be an integer.")
     version_range = manifest["api_version_range"]
     if not version_range["minimum"] <= requested_version <= version_range["maximum"]:
-        raise ContractError(f"Requested API version {requested_version} is unsupported.")
+        raise ContractError(
+            f"Requested API version {requested_version} is unsupported."
+        )
 
     active = any(
         route.get("logical_endpoint") == logical_endpoint
@@ -146,7 +150,8 @@ def evaluate_contract(
     )
     if not active:
         raise ContractError(
-            f"{logical_endpoint} has no active route in API version {requested_version}."
+            f"{logical_endpoint} has no active route in API version "
+            f"{requested_version}."
         )
 
     schema = _inspect_order_schema(
@@ -161,7 +166,9 @@ def evaluate_contract(
         and item.get("action") == action
     ]
     if len(records) > 1:
-        raise ContractError("Manifest has conflicting lifecycle records for this operation.")
+        raise ContractError(
+            "Manifest has conflicting lifecycle records for this operation."
+        )
     lifecycle = records[0] if records else None
     replacement = lifecycle.get("replacement_version") if lifecycle else None
     if replacement is not None:
@@ -172,8 +179,11 @@ def evaluate_contract(
             for route in manifest["routes"]
         )
         if not replacement_active:
-            raise ContractError("Declared replacement has no active route in the manifest.")
-        _inspect_order_schema(schema_dir / f"v{replacement}" / "openapi.yaml", replacement)
+            raise ContractError(
+                "Declared replacement has no active route in the manifest."
+            )
+        replacement_schema = schema_dir / f"v{replacement}" / "openapi.yaml"
+        _inspect_order_schema(replacement_schema, replacement)
 
     return {
         "requested_version": requested_version,
