@@ -93,6 +93,25 @@ def test_manifest_matches_reviewed_v2_fixture_and_hides_implementation_details(
         assert forbidden not in serialized
 
 
+def test_manifest_v2_schema_declares_migration_fields():
+    schema_path = (
+        Path(__file__).parent.parent
+        / "docs"
+        / "schemas"
+        / "api-contract-manifest-v2.schema.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    lifecycle = schema["properties"]["lifecycle"]["items"]
+
+    assert schema["properties"]["manifest_format_version"]["const"] == 2
+    assert {
+        "replacement_version",
+        "migration_url",
+        "migration_summary",
+    }.issubset(lifecycle["required"])
+    assert lifecycle["properties"]["migration_summary"]["maxLength"] == 500
+
+
 def test_manifest_normalizes_naive_datetimes_as_utc():
     value = datetime(2026, 1, 2, 3, 4, 5)
 
