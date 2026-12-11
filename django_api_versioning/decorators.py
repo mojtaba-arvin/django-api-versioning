@@ -355,6 +355,9 @@ def set_endpoint_lifecycle(
             method=method,
             deprecated_at=deprecated_at,
             sunset=sunset,
+            replacement_version=replacement_version,
+            migration_url=migration_url,
+            migration_summary=migration_summary,
         )
 
 
