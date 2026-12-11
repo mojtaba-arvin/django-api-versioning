@@ -172,7 +172,7 @@ def pre_mutation(context):
     # mutated initializer is observed during normal package import.
     if source_name == "registry/__init__.py" and context.current_line_index + 1 in {
         76,
-        684,
+        690,
     }:
         context.config.test_command = (
             "python -m pytest -x -q -p no:pytest_cov -o addopts= "
