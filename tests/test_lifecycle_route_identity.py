@@ -59,6 +59,9 @@ def test_registered_endpoint_lifecycle_survives_nested_include():
         "nested-resources/",
         version=1,
         deprecated_at="2030-01-01T00:00:00Z",
+        replacement_version=2,
+        migration_url="docs/nested-resources-v2.md",
+        migration_summary="Use the v2 nested resource contract.",
     )
 
     root_urlconf = ModuleType("registered_resource_root_urls")
@@ -107,6 +110,9 @@ def test_router_lifecycle_metadata_is_scoped_to_router_owner():
         "shared-list",
         version=2,
         deprecated_at="2030-01-01T00:00:00Z",
+        replacement_version=3,
+        migration_url="docs/shared-orders-v3.md",
+        migration_summary="Move to the v3 shared orders contract.",
     )
 
     root_urlconf = ModuleType("router_lifecycle_owner_urls")
