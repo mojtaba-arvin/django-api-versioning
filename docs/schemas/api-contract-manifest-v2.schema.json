@@ -149,6 +149,7 @@
               "string",
               "null"
             ],
+            "format": "uri-reference",
             "minLength": 1
           },
           "migration_summary": {
