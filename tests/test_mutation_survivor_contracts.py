@@ -4167,7 +4167,7 @@ def test_registry_initializer_mutant_runs_full_suite_in_fresh_pytest_process():
     source_path = Path("django_api_versioning/registry/__init__.py").resolve()
     context = SimpleNamespace(
         filename=str(source_path),
-        current_line_index=683,
+        current_line_index=689,
         config=SimpleNamespace(coverage_data={}),
     )
 
