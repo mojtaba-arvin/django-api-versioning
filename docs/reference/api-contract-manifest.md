@@ -77,7 +77,7 @@ Use the public testing helper after all endpoint and router declarations have be
 from django_api_versioning.testing import assert_api_contract_manifest_snapshot
 
 assert_api_contract_manifest_snapshot(
-    ".contracts/api-contract-manifest-v1.json",
+    ".contracts/api-contract-manifest-v2.json",
     strict=True,
 )
 ```
