@@ -188,6 +188,40 @@ def test_manifest_rejects_non_registry_argument():
         build_api_contract_manifest(object())
 
 
+def test_removed_endpoint_reintroduction_does_not_inherit_migration_metadata(
+    version_range,
+):
+    target = UrlRegistry()
+    target.register(
+        "api/v2/orders/",
+        _view,
+        source_version=2,
+        route_version=2,
+        logical_endpoint="orders",
+    )
+    target.register_endpoint_lifecycle(
+        "orders",
+        2,
+        deprecated_at="2026-02-01T00:00:00Z",
+        replacement_version=3,
+        migration_url="docs/orders-v3.md",
+        migration_summary="Use the v3 order endpoint.",
+    )
+
+    target.remove("orders", 2)
+    target.register(
+        "api/v3/orders/",
+        _view,
+        source_version=3,
+        route_version=3,
+        logical_endpoint="orders",
+    )
+
+    manifest = build_api_contract_manifest(target)
+    assert [route["version"] for route in manifest["routes"] if route["state"] == "active"] == [3]
+    assert manifest["lifecycle"] == []
+
+
 def test_manifest_includes_decorator_inherited_versions(version_range):
     target = UrlRegistry()
 
