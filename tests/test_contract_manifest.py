@@ -195,6 +195,9 @@ def test_manifest_includes_versioned_drf_router_and_action_lifecycle(version_ran
         version=1,
         action="list",
         deprecated_at="2026-02-01T00:00:00Z",
+        replacement_version=3,
+        migration_url="https://docs.example.com/orders/v3",
+        migration_summary="Move consumers to the v3 order contract.",
     )
 
     manifest = build_api_contract_manifest(target)
@@ -214,6 +217,9 @@ def test_manifest_includes_versioned_drf_router_and_action_lifecycle(version_ran
             "action": "list",
             "deprecated_at": "2026-02-01T00:00:00Z",
             "sunset": None,
+            "replacement_version": 3,
+            "migration_url": "https://docs.example.com/orders/v3",
+            "migration_summary": "Move consumers to the v3 order contract.",
         }
     ]
     assert "owner" not in json.dumps(manifest, sort_keys=True)
