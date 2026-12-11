@@ -191,6 +191,7 @@ def test_decorator_lifecycle_api_accepts_migration_metadata(version_range):
     set_endpoint_lifecycle(
         "decorated-orders/",
         version=1,
+        methods=["GET"],
         deprecated_at="2026-02-01T00:00:00Z",
         replacement_version=2,
         migration_url="docs/orders-v2.md",
@@ -203,7 +204,7 @@ def test_decorator_lifecycle_api_accepts_migration_metadata(version_range):
         {
             "logical_endpoint": "decorated-orders/",
             "version": 1,
-            "method": None,
+            "method": "GET",
             "action": None,
             "deprecated_at": "2026-02-01T00:00:00Z",
             "sunset": None,
