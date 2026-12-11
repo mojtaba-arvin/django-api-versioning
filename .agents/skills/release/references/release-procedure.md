@@ -112,28 +112,7 @@ Merge the PR through GitHub only after applicable checks pass. Never push the re
 
 ## 6. Run the repository-owned release preflight
 
-After merge, fetch \`main\` and obtain the PR merge commit SHA:
-
-\`\`\`bash
-PR_NUMBER="123"
-git fetch origin main --tags
-MERGE_SHA=$(gh pr view "$PR_NUMBER" --json mergeCommit --jq '.mergeCommit.oid')
-test -n "$MERGE_SHA"
-git merge-base --is-ancestor "$MERGE_SHA" origin/main || {
-  echo "Release PR merge commit is not on origin/main; stop."
-  exit 1
-}
-\`\`\`
-
-Verify that the exact merge commit contains the requested package version and that the target tag is absent:
-
-\`\`\`bash
-git show "$MERGE_SHA:pyproject.toml" | grep -E '^version[[:space:]]*='
-git ls-remote --exit-code --tags origin "refs/tags/v$NEW_VERSION" >/dev/null 2>&1 && {
-  echo "Remote release tag already exists; stop."
-  exit 1
-}
-\`\`\`
+After merge, obtain the release PR's `merge_commit_sha` and the current `main` ref through the GitHub Connector. The release commit must be the current `main` head; otherwise stop and reconcile the changed source before dispatch. Do not clone the repository or run local Git/`gh` commands for the automated release path. The repository-owned preflight independently rechecks the exact `main` SHA, package version, changelog, lockfile, PyPI state, and tag absence.
 
 Before any Gateway request, read `.github/agent-gateway.json` and use its repository ID, App ID, immutable `gateway_ref`, and `gateway_skill_version` to load and qualify the configured Gateway. Do not infer or substitute a Gateway owner/repository/ref. Use GH-022 to qualify this exact target installation for `contents:write`, `actions:write`, and `administration:write`; if qualification is missing or stale, stop before dispatch.
 
