@@ -94,7 +94,7 @@ export const features = [
   },
   {
     title: 'Matrix you can see and lock',
-    body: 'check_versions prints the real route matrix and flags gaps. assert_version_matrix snapshots it in CI so accidental route changes fail the build.',
+    body: 'check_versions prints the real route matrix and flags gaps. assert_version_matrix snapshots it in CI so accidental route changes fail the build. Export a deterministic API contract manifest to inspect registered routes, lifecycle declarations, removals, and advisory migration metadata.',
     icon: '▦',
   },
   {
@@ -104,7 +104,7 @@ export const features = [
   },
   {
     title: 'Deprecate on the wire',
-    body: 'LifecycleMiddleware emits RFC 9745 Deprecation and RFC 8594 Sunset headers, and can return 410 after sunset. Endpoint-level lifecycle headers are available when a single operation needs its own signal.',
+    body: 'LifecycleMiddleware emits RFC 9745 Deprecation and RFC 8594 Sunset headers, and can return 410 after sunset. Endpoint-level lifecycle headers are available when a single operation needs its own signal. Manifest v2 also exposes optional maintainer-authored replacement and migration guidance for consumer-side inspection; this metadata does not change runtime behavior.',
     icon: '◐',
   },
 ]

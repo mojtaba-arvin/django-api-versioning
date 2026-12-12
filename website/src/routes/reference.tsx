@@ -10,7 +10,7 @@ export const Route = createFileRoute('/reference')({
       {
         name: 'description',
         content:
-          'Settings, @endpoint arguments, collision rules, exceptions and management commands for django-api-versioning.',
+          'Django API versioning settings, endpoint lifecycle, management commands, and API contract Manifest v2 with advisory migration metadata.',
       },
     ],
     links: canonicalUrl('reference/')
