@@ -74,7 +74,7 @@ export async function exportSceneGif(opts: GifOptions): Promise<GifResult> {
   }
   const palette = quantize(pool.subarray(0, o), 255) as [number, number, number][]
   const transparentIndex = palette.length
-  const gifPalette = [...palette, [255, 0, 255]]
+  const gifPalette = [...palette, [255, 0, 255] as [number, number, number]]
 
   // 2) Encode frames.
   const enc = GIFEncoder()
