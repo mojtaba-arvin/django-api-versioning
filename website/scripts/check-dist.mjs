@@ -206,6 +206,7 @@ export async function validateDist(distRoot, basePath = '/', siteUrl = process.e
 
   const redirectLines = (await readFile(path.join(root, '_redirects'), 'utf8')).trim().split(/\r?\n/)
   const expectedRedirects = [
+    base + 'whats-new ' + base + 'whats-new/ 301',
     base + 'reference ' + base + 'reference/ 301',
     base + 'docs ' + base + 'reference/ 301',
     base + 'docs/ ' + base + 'reference/ 301',
