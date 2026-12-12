@@ -1,6 +1,6 @@
 export const site = {
   name: 'django-api-versioning',
-  title: 'django-api-versioning — URL-path API versioning for Django and DRF',
+  title: 'API Versioning & Evolution for Django and DRF',
   description:
     'Declare Django endpoints with @endpoint or register DRF ViewSets with VersionedRouter. Later API versions inherit unchanged routes and replace changed implementations. Export deterministic API contract manifests with endpoint lifecycle, removals, and optional maintainer-authored migration metadata for consumer-side inspection.',
   github: 'https://github.com/mojtaba-arvin/django-api-versioning',
@@ -13,7 +13,7 @@ export const site = {
 /** Build an absolute canonical URL for the configured origin and deployment base path. */
 export function canonicalUrl(path = ''): string | undefined {
   if (!__SITE_ORIGIN__) return undefined
-  const relativePath = path.replace(/^\/+/, '')
+  const relativePath = path.replace(/^\\/+/, '')
   return new URL(import.meta.env.BASE_URL + relativePath, __SITE_ORIGIN__ + '/').toString()
 }
 
