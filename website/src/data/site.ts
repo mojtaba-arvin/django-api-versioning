@@ -13,7 +13,7 @@ export const site = {
 /** Build an absolute canonical URL for the configured origin and deployment base path. */
 export function canonicalUrl(path = ''): string | undefined {
   if (!__SITE_ORIGIN__) return undefined
-  const relativePath = path.replace(/^\\/+/, '')
+  const relativePath = path.replace(/^[/]+/, '')
   return new URL(import.meta.env.BASE_URL + relativePath, __SITE_ORIGIN__ + '/').toString()
 }
 
