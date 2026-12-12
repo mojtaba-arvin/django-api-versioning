@@ -149,13 +149,13 @@ export default function ManifestMotion() {
       const bounds = canvas.getBoundingClientRect()
       const ratio = Math.min(window.devicePixelRatio || 1, 2)
       const width = Math.max(280, Math.round(bounds.width * ratio))
-      const height = Math.round(300 * ratio)
+      const height = Math.round(320 * ratio)
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width
         canvas.height = height
       }
       context.setTransform(ratio, 0, 0, ratio, 0, 0)
-      drawManifestScene(context, bounds.width, 300, phase)
+      drawManifestScene(context, bounds.width, 320, phase)
     }
 
     const animate = (time: number) => {
@@ -195,7 +195,7 @@ export default function ManifestMotion() {
         frames.push(context.getImageData(0, 0, WIDTH, HEIGHT))
       }
       const bytes = encodeGif(frames.map((frame) => frame.data), WIDTH, HEIGHT, 120)
-      const blob = new Blob([bytes], { type: 'image/gif' })
+      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'image/gif' })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -240,7 +240,7 @@ export default function ManifestMotion() {
       </div>
       <canvas
         ref={canvasRef}
-        className="block h-[300px] w-full rounded-xl"
+        className="block h-[320px] w-full rounded-xl"
         role="img"
         aria-label="Animated pipeline: application facts flow through the route registry into a deterministic API Contract Manifest, then to AI consumers."
       />
