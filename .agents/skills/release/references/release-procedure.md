@@ -1,39 +1,12 @@
 # Package release procedure
 
-This procedure applies only after the user explicitly authorizes a concrete version `X.Y.Z`. The only long-lived branch is `main`; a release uses one temporary `release/vX.Y.Z` branch and one reviewed PR.
+This procedure applies only after the user explicitly authorizes a concrete version `X.Y.Z`. The only long-lived branch is `main`; a release uses one temporary `chore/release-X.Y.Z` branch and one reviewed PR.
 
 ## 1. Verify the release target and create the branch
 
-Start from a clean checkout. Preserve unrelated work.
+Use the GitHub Connector to read the default branch, package version, tags, and current release state. Confirm that `main` is the intended base and that `vX.Y.Z` does not already exist. Create one short-lived `chore/release-X.Y.Z` branch directly from the verified `main` SHA. Do not clone the repository, run local Git/`gh` commands, or create a long-lived release branch in this automated workflow.
 
-```bash
-git status --short
-test -z "$(git status --porcelain)" || { echo "Working tree must be clean before switching branches." >&2; exit 1; }
-git fetch origin --prune --tags
-git switch main
-git pull --ff-only origin main
-git status --short
-```
-
-Stop if the working tree is not clean or if local `main` cannot be fast-forwarded.
-
-Read the old version, set the explicitly authorized version, reject an existing tag, and create the release branch from the latest main:
-
-```bash
-OLD_VERSION=$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' pyproject.toml | head -n 1)
-[ -n "$OLD_VERSION" ] || { echo "Could not read package version from pyproject.toml"; exit 1; }
-NEW_VERSION="X.Y.Z"
-git show-ref --verify --quiet "refs/tags/v$NEW_VERSION" && {
-  echo "Local tag already exists"; exit 1;
-}
-git ls-remote --exit-code --tags origin "refs/tags/v$NEW_VERSION" >/dev/null 2>&1 && {
-  echo "Remote tag already exists"; exit 1;
-}
-echo "OLD=$OLD_VERSION NEW=$NEW_VERSION"
-git switch -c "release/v$NEW_VERSION" origin/main
-```
-
-Never overwrite or move an existing release tag.
+Read the previous published tag and inspect the actual source diff since that tag. Stop if the target tag already exists; never overwrite or move an existing release tag.
 
 ## 2. Determine release impact
 
@@ -69,30 +42,13 @@ Update `README.md` only when its actual content is stale and available evidence 
 
 ## 4. Prepare one coherent release change
 
-Update package version in `pyproject.toml`, the dated changelog entry, and any approved documentation/version pins. Stage explicit paths only.
+Prepare the package version, dated changelog entry, and reviewed documentation updates as one logical change. Keep `pyproject.toml`, `uv.lock`, and the changelog version aligned. Preserve historical changelog entries and immutable quality evidence. Do not alter article prose without explicit approval.
 
-```bash
-git diff --check
-git status --short
-git diff
-git add pyproject.toml CHANGELOG.md
-# Add only documentation paths that were actually changed and reviewed.
-git diff --cached --check
-git diff --cached
-```
-
-Commit the release preparation as one logical change, not one commit per file:
-
-```bash
-git commit -m "chore(release): prepare v$NEW_VERSION"
-.claude/push.sh
-```
-
-The push helper pushes the current short-lived branch and refuses `main`. If push verification fails, stop and inspect remote state; do not force-push.
+Commit the complete change as one commit with a lowercase Conventional Commit subject, for example `chore(release): prepare 1.6.0`. Open a PR targeting `main` through the GitHub Connector. Do not run local release scripts or push scripts.
 
 ## 5. Open the release PR and validate its exact head
 
-Open a PR from `release/vX.Y.Z` to `main`. Include the version, changelog summary, technical-impact classification, approved article changes, and verification plan.
+Open a PR from `chore/release-X.Y.Z` to `main`. Include the version, changelog summary, technical-impact classification, approved article changes, and verification plan.
 
 Require the always-running `PR gate` to pass for the exact latest PR head SHA. The gate selects checks using changed paths and parsed release metadata:
 
@@ -112,28 +68,11 @@ Merge the PR through GitHub only after applicable checks pass. Never push the re
 
 ## 6. Run the repository-owned release preflight
 
-After merge, fetch \`main\` and obtain the PR merge commit SHA:
+After merge, obtain the release PR's `merge_commit_sha` and the current `main` ref through the GitHub Connector. The release commit must be the current `main` head; otherwise stop and reconcile the changed source before dispatch. Do not clone the repository or run local Git/`gh` commands for the automated release path. The repository-owned preflight independently rechecks the exact `main` SHA, package version, changelog, lockfile, PyPI state, and tag absence.
 
-\`\`\`bash
-PR_NUMBER="123"
-git fetch origin main --tags
-MERGE_SHA=$(gh pr view "$PR_NUMBER" --json mergeCommit --jq '.mergeCommit.oid')
-test -n "$MERGE_SHA"
-git merge-base --is-ancestor "$MERGE_SHA" origin/main || {
-  echo "Release PR merge commit is not on origin/main; stop."
-  exit 1
-}
-\`\`\`
+Before any Gateway request, read `.github/agent-gateway.json` and use its repository ID, App ID, immutable `gateway_ref`, and `gateway_skill_version` to load and qualify the configured Gateway. Do not infer or substitute a Gateway owner/repository/ref. Use GH-022 to qualify this exact target installation for `contents:write`, `actions:write`, and `administration:write`; if qualification is missing or stale, stop before dispatch.
 
-Verify that the exact merge commit contains the requested package version and that the target tag is absent:
-
-\`\`\`bash
-git show "$MERGE_SHA:pyproject.toml" | grep -E '^version[[:space:]]*='
-git ls-remote --exit-code --tags origin "refs/tags/v$NEW_VERSION" >/dev/null 2>&1 && {
-  echo "Remote release tag already exists; stop."
-  exit 1
-}
-\`\`\`
+For protected release tags (`refs/tags/v*`), Gateway GH-007 conditionally requests `administration:write` in addition to `contents:write` for the target-scoped App token. This lets GitHub evaluate the existing RepositoryRole:admin creation authorization without adding a bypass actor or changing the ruleset. Ordinary non-`v` tag creation remains Contents-only. If the target installation lacks the required scope or GitHub rejects the App, fail closed; do not modify rulesets.
 
 Dispatch the repository-owned \`.github/workflows/release-preflight.yml\` through the central Gateway Issue Inbox. The request uses the fixed Gateway operation \`workflow.dispatch\`; it does not select a command, script, endpoint, or release policy:
 
@@ -191,7 +130,7 @@ gateway-request:v1
 }
 \`\`\`
 
-Gateway GH-007 creates an annotated tag object and the matching tag ref with the central GitHub App installation token, then reads both back and verifies that the annotated tag resolves to the exact approved commit. It refuses to overwrite an existing tag. Do not create a second release record through Gateway: the repository's existing tag-push publisher owns GitHub Release creation.
+Gateway GH-007 creates an annotated tag object and the matching tag ref with the central GitHub App installation token, then reads both back and verifies that the annotated tag resolves to the exact approved commit. It refuses to overwrite an existing tag. Do not create a second release record through Gateway: the repository's existing tag-push publisher owns GitHub Release creation. For `v*`, the token includes the conditionally qualified `administration:write` scope described above.
 
 The App installation token is deliberately used instead of the target workflow's \`GITHUB_TOKEN\`: a tag event created with the central App identity can trigger the existing tag-push workflow, whereas events created with \`GITHUB_TOKEN\` do not recursively trigger workflows. The Gateway performs only the Git tag/ref operation; version policy, release notes, quality evidence, artifact construction, validation, and publication remain in this repository.
 
