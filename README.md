@@ -153,6 +153,10 @@ Since `1.3.0`, the package provides `assert_schema_snapshot()` alongside `assert
 
 ## Agent-safe API evolution and migration guidance
 
+![Agent-ready API Contract Manifest v2](docs/assets/agent-ready-api-contract-manifest-v2-1x1-hd.gif)
+
+The manifest gives automated agents a deterministic, versioned view of endpoint routing, lifecycle, and explicitly declared migration guidance—without guessing replacements or changing runtime behavior.
+
 Since **1.6.0**, endpoint lifecycle declarations can include optional, maintainer-authored migration metadata:
 
 - `replacement_version`: an explicitly declared successor API version.
