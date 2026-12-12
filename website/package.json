@@ -22,6 +22,7 @@
   "dependencies": {
     "@tanstack/react-router": "1.171.0",
     "@tanstack/react-start": "1.170.1",
+    "gifenc": "1.0.3",
     "marked": "18.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
