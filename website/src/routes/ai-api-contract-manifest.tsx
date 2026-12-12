@@ -44,7 +44,7 @@ const FUTURE = [
 ]
 
 export const Route = createFileRoute('/ai-api-contract-manifest')({
-  component: WhatsNewPage,
+  component: AiApiContractManifestPage,
   head: () => ({
     meta: [
       { title: 'AI API Contract Manifest v2 — django-api-versioning' },
@@ -53,14 +53,14 @@ export const Route = createFileRoute('/ai-api-contract-manifest')({
       {
         name: 'description',
         content:
-          'Discover API Contract Manifest v2: a deterministic, machine-readable view of API routes, lifecycle, removals, and migration guidance.',
+          'AI API Contract Manifest v2 makes Django API routes, version lifecycle, removals, and consumer migration guidance available as deterministic, machine-readable data.',
       },
     ],
     links: canonicalUrl('ai-api-contract-manifest/') ? [{ rel: 'canonical', href: canonicalUrl('ai-api-contract-manifest/')! }] : [],
   }),
 })
 
-function WhatsNewPage() {
+function AiApiContractManifestPage() {
   const [copied, setCopied] = useState(false)
 
   async function copyCommand() {
