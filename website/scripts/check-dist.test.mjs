@@ -9,7 +9,6 @@ import { findBrokenLocalReferences, validateDist } from './check-dist.mjs'
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url))
 const canonicalDirectory = path.resolve(scriptDirectory, '../../docs/articles')
 const siteOrigin = 'https://example.test'
-const cacheHeaders = '/*\n  Cache-Control: public, max-age=0, must-revalidate\n\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n'
 
 async function canonicalSlugs() {
   const files = (await readdir(canonicalDirectory)).filter((file) => file.endsWith('.md')).sort()
