@@ -54,7 +54,9 @@ function lzw(indices: Uint8Array): Uint8Array {
       if (nextCode < 4096) {
         dictionary.set(key, nextCode)
         nextCode += 1
-        if (nextCode === (1 << codeSize) && codeSize < 12) codeSize += 1
+        // The decoder is one dictionary entry behind the encoder when it reads a code.
+        // Grow the code width only after the next entry crosses the current limit.
+        if (nextCode > (1 << codeSize) && codeSize < 12) codeSize += 1
       } else {
         emit(clear)
         dictionary = new Map<number, number>()
