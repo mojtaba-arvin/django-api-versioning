@@ -47,15 +47,12 @@ Policy lives here; task procedures belong in skills and domain contracts in cano
 
 ## Git lifecycle
 
-- Keep `main` long-lived; branch from latest `main`. Merge by PR only after the exact-head gate passes and the branch is up to date. Prefer rebase for multi-commit PRs; squash only intentional single commits. If a branch must stay untouched, replay its commits on a fresh current-main branch. Never bypass checks, force-push, or rewrite existing work. Verify closed-PR branches are unused before deletion. See `CONTRIBUTING.md`.
+- Keep `main` long-lived; branch from latest `main`. Merge by PR only after the exact-head gate passes. Prefer rebase for multi-commit PRs; squash only single-commit changes. If a branch must stay untouched, replay onto fresh `main`. Never bypass checks, force-push, or rewrite work. Verify closed-PR branches are unused before deletion; see `CONTRIBUTING.md`.
 - Release tags must be annotated, target `main`, and follow tag rules.
 ## Commit and automation hygiene
 
 - Commit one coherent, reviewed change at a time. Batch related files and run Black/isort once across the complete changed Python scope; do not create per-file formatting or whitespace commits.
-- Commit subjects and PR titles (squash subjects) follow the executable policy in [docs/commit-message-policy.md](docs/commit-message-policy.md). Keep agent guidance as a pointer; do not duplicate the allowed type list or validator rules here. Validate using `python scripts/check_commit_message.py --message "type(scope): summary"`; the local hook and required PR gate enforce the same validator.
-- **Mandatory pre-creation gate:** before invoking any operation that creates a commit—local Git, GitHub Connector, Gateway, REST/GraphQL API, automation, or any other transport—validate the exact complete proposed commit message with this repository's canonical validator (`python scripts/check_commit_message.py --message "..."`). For longer messages, pass the exact complete text, including body and footers, unchanged. The validated text must be exactly what is submitted to the commit operation; if it changes, validate again. Local hooks do not run for API-created commits and are not a substitute.
-- If the validator is missing, inaccessible, cannot execute, returns non-zero, or cannot establish a deterministic result, fail closed: do not create the commit, push it, create/update a PR, or merge. Report the exact blocker instead of deferring validation to CI.
-- After commit creation, enumerate and validate every new commit message on the branch before any PR mutation. Before creating or updating a PR, validate its exact title and every commit subject in the complete paginated PR commit list. Repeat after any title or head change. The existing PR gate remains defense in depth and merge protection; it cannot prevent malformed commit objects from being created.
+- Commit subjects and PR titles follow [docs/commit-message-policy.md](docs/commit-message-policy.md). Validate with `python scripts/check_commit_message.py --message "type(scope): summary"`. Before every commit or PR mutation, follow [docs/agent-commit-preflight.md](docs/agent-commit-preflight.md); it applies to all transports.
 - AI-assisted maintainer commits use verified author `Mojtaba Arvin <m.arvin@live.com>`; preserve human authorship. See `COMMIT_IDENTITY.md`.
 - GitHub Actions commits must use the `github-actions[bot]` identity, never the maintainer's personal identity. Manual commits use the repository's verified maintainer identity.
 
