@@ -161,24 +161,11 @@ const robots = [
   '',
 ].join('\n')
 
-const redirects = [
-  [basePath + 'ai-api-contract-manifest', basePath + 'ai-api-contract-manifest/'],
-  [basePath + 'reference', basePath + 'reference/'],
-  [basePath + 'docs', basePath + 'reference/'],
-  [basePath + 'docs/', basePath + 'reference/'],
-  [basePath + 'articles', basePath + 'articles/'],
-  ...articles.map((article) => {
-    const slugPath = basePath + 'articles/' + encodeURIComponent(article.slug)
-    return [slugPath, slugPath + '/']
-  }),
-].map(([from, to]) => from + ' ' + to + ' 301').join('\n') + '\n'
-
 await mkdir(publicDirectory, { recursive: true })
 await Promise.all([
   writeFile(join(publicDirectory, 'rss.xml'), xml, 'utf8'),
   writeFile(join(publicDirectory, 'sitemap.xml'), sitemap, 'utf8'),
   writeFile(join(publicDirectory, 'robots.txt'), robots, 'utf8'),
-  writeFile(join(publicDirectory, '_redirects'), redirects, 'utf8'),
 ])
 
-console.log('Synced ' + entries.length + ' canonical articles and generated RSS, sitemap, robots.txt, and redirects.')
+console.log('Synced ' + entries.length + ' canonical articles and generated RSS, sitemap, and robots.txt.')
