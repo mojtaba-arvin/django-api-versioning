@@ -63,15 +63,19 @@ BREAKING CHANGE: clients must send the version header.
 
 ## Enforcement layers
 
-The policy is enforced at two independent points:
+The policy has one mandatory agent preflight and two defense-in-depth controls:
 
-1. Local Git `commit-msg` hook: immediate feedback before a commit is created.
-   This is convenience/defense in depth; developers can skip or fail to install it.
-2. Required GitHub Actions PR check: validates every commit subject in the PR and
-   the PR title. With squash merging, the PR title becomes the subject recorded on
-   the target branch. Branch protection/rulesets must require the aggregate gate.
+1. **Agent pre-creation gate:** before any agent-authored commit is created through
+   local Git, GitHub Connector, Gateway, REST/GraphQL, or another API, validate the
+   exact complete message with the canonical validator. Fail closed if validation
+   is unavailable or fails. See [agent-commit-preflight.md](agent-commit-preflight.md).
+2. **Local Git `commit-msg` hook:** immediate feedback before a local commit is
+   created. This is additional developer feedback; hooks can be skipped or absent.
+3. **Required GitHub Actions PR check:** validates every commit subject in the PR
+   and the PR title. With squash merging, the PR title becomes the subject recorded
+   on the target branch. Branch protection/rulesets must require the aggregate gate.
 
-Both layers call the same Python validator. Do not duplicate the rules in shell,
+All three paths call the same Python validator. Do not duplicate the rules in shell,
 YAML expressions, JavaScript, or a second validator.
 
 ## Files to add or adapt in another repository
