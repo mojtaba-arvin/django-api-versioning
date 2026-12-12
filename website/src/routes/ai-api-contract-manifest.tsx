@@ -76,7 +76,7 @@ function AiApiContractManifestPage() {
   return (
     <>
       <SiteHeader />
-      <main className="whats-new">
+      <main className="ai-manifest">
       <section className="relative overflow-hidden border-b border-line">
         <div className="grid-bg absolute inset-0 opacity-70 [mask-image:linear-gradient(to_bottom,black,transparent)]" aria-hidden />
         <div className="glow absolute inset-0" aria-hidden />
