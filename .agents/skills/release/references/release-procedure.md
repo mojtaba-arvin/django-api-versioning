@@ -1,6 +1,6 @@
 # Package release procedure
 
-This procedure applies only after the user explicitly authorizes a concrete version `X.Y.Z`. The only long-lived branch is `main`; a release uses one temporary `release/vX.Y.Z` branch and one reviewed PR.
+This procedure applies only after the user explicitly authorizes a concrete version `X.Y.Z`. The only long-lived branch is `main`; a release uses one temporary `chore/release-X.Y.Z` branch and one reviewed PR.
 
 ## 1. Verify the release target and create the branch
 
@@ -48,7 +48,7 @@ Commit the complete change as one commit with a lowercase Conventional Commit su
 
 ## 5. Open the release PR and validate its exact head
 
-Open a PR from `release/vX.Y.Z` to `main`. Include the version, changelog summary, technical-impact classification, approved article changes, and verification plan.
+Open a PR from `chore/release-X.Y.Z` to `main`. Include the version, changelog summary, technical-impact classification, approved article changes, and verification plan.
 
 Require the always-running `PR gate` to pass for the exact latest PR head SHA. The gate selects checks using changed paths and parsed release metadata:
 
