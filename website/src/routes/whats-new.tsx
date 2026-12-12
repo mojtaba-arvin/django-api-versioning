@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { site, canonicalUrl } from '../data/site'
+import { SiteFooter, SiteHeader } from '../components/Layout'
 
 const COMMAND = 'python manage.py export_api_manifest'
 
@@ -71,7 +72,9 @@ function WhatsNewPage() {
   }
 
   return (
-    <main className="whats-new">
+    <>
+      <SiteHeader />
+      <main className="whats-new">
       <section className="relative overflow-hidden border-b border-line">
         <div className="grid-bg absolute inset-0 opacity-70 [mask-image:linear-gradient(to_bottom,black,transparent)]" aria-hidden />
         <div className="glow absolute inset-0" aria-hidden />
@@ -273,7 +276,9 @@ function WhatsNewPage() {
           </aside>
         </div>
       </section>
-    </main>
+      </main>
+      <SiteFooter />
+    </>
   )
 }
 
