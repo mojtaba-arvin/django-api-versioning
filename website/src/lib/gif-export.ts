@@ -72,7 +72,7 @@ export async function exportSceneGif(opts: GifOptions): Promise<GifResult> {
     }
     await tick()
   }
-  const palette = quantize(pool.subarray(0, o), 255)
+  const palette = quantize(pool.subarray(0, o), 255) as [number, number, number][]
   const transparentIndex = palette.length
   const gifPalette = [...palette, [255, 0, 255]]
 
@@ -104,6 +104,9 @@ export async function exportSceneGif(opts: GifOptions): Promise<GifResult> {
   }
 
   enc.finish()
-  const blob = new Blob([enc.bytes()], { type: 'image/gif' })
+  const encoded = enc.bytes()
+  const buffer = new ArrayBuffer(encoded.byteLength)
+  new Uint8Array(buffer).set(encoded)
+  const blob = new Blob([buffer], { type: 'image/gif' })
   return { blob, width, height, frames }
 }
