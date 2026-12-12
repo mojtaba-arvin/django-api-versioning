@@ -127,7 +127,7 @@ export default function ManifestMotion() {
 
   return (
     <section className="mt-8 space-y-4" aria-label="Interactive API Contract Manifest animation">
-      <div className="overflow-hidden rounded-2xl border border-line bg-[#10281f] p-2 shadow-[0_24px_70px_-35px_rgba(0,0,0,0.65)] sm:p-3">
+      <div className="overflow-hidden rounded-2xl border border-line bg-[#07110d] p-2 shadow-[0_24px_70px_-35px_rgba(0,0,0,0.65)] sm:p-3">
         <canvas
           ref={canvasRef}
           className="block h-auto w-full rounded-xl"
