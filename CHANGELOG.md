@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-12
+
+### Documentation
+
+- Republish the updated root README, including the agent-ready API contract manifest animation, as the pypi project description. This documentation-only release does not change runtime behavior, dependencies, or supported Python versions.
+
 ## [1.6.0] - 2026-12-11
 
 ### Added
