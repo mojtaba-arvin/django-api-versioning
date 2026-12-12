@@ -9,8 +9,8 @@ import {
   type SceneFormat,
 } from '../lib/manifest-scene'
 
-const FPS = 6
-const EXPORT_SCALE = 0.5
+const FPS = 10
+const EXPORT_SCALE = 1
 
 export default function ManifestMotion() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -95,37 +95,26 @@ export default function ManifestMotion() {
 
   async function exportGif() {
     setExporting(true)
-    setMessage('Rendering and encoding the 15-second loop…')
+    setMessage('Rendering HD frames and encoding the 15-second loop…')
     try {
-      const { encodeGif } = await import('../lib/gif-export')
-      const logical = FORMATS[format]
-      const width = Math.round(logical.width * EXPORT_SCALE)
-      const height = Math.round(logical.height * EXPORT_SCALE)
-      const offscreen = document.createElement('canvas')
-      offscreen.width = width
-      offscreen.height = height
-      const ctx = offscreen.getContext('2d', { willReadFrequently: true })
-      if (!ctx) throw new Error('Canvas rendering is unavailable.')
-      await ensureSceneFonts()
-      const frames: ImageData[] = []
-      const count = Math.round(SCENE_DURATION * FPS)
-      for (let index = 0; index < count; index += 1) {
-        ctx.setTransform(EXPORT_SCALE, 0, 0, EXPORT_SCALE, 0, 0)
-        drawScene(ctx, (POSTER_TIME + index / FPS) % SCENE_DURATION, format)
-        frames.push(ctx.getImageData(0, 0, width, height))
-        if (index % 6 === 5) await new Promise<void>((resolve) => window.setTimeout(resolve, 0))
-      }
-      const bytes = encodeGif(frames.map((frame) => frame.data), width, height, 1000 / FPS)
-      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'image/gif' })
-      const url = URL.createObjectURL(blob)
+      const { exportSceneGif } = await import('../lib/gif-export')
+      const result = await exportSceneGif({
+        format,
+        scale: EXPORT_SCALE,
+        fps: FPS,
+        onProgress: (fraction) => {
+          setMessage(`Encoding HD GIF… ${Math.round(fraction * 100)}%`)
+        },
+      })
+      const url = URL.createObjectURL(result.blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `api-contract-manifest-v2-${format === 'wide' ? '16x9' : '1x1'}.gif`
+      link.download = `api-contract-manifest-v2-${format === 'wide' ? '16x9' : '1x1'}-hd.gif`
       document.body.append(link)
       link.click()
       link.remove()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-      setMessage('GIF downloaded. Rendering and encoding stayed on this device.')
+      setMessage(`HD GIF downloaded · ${result.width}×${result.height} · ${result.frames} frames.`)
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'GIF export failed. Please try again.')
     } finally {
