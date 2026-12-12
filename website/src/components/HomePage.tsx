@@ -76,7 +76,7 @@ function Hero() {
             <span className="text-leaf">declaring it</span>, not copying it.
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-mute">
-            Version-aware routing for Django and DRF. Define versioned endpoints with{' '}
+            Version-aware routing and machine-readable API contracts for Django and DRF. Define versioned endpoints with{' '}
             <code className="inline-code">@endpoint</code>.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -126,7 +126,7 @@ function Features() {
         <SectionHead
           eyebrow="Why"
           title="One source of truth for every API version"
-          body="Stop copying URLconfs for each release. Declare where an implementation starts; the registry carries unchanged routes forward, replaces them when you say so, and keeps the matrix inspectable."
+          body="Stop copying URLconfs for each release. Declare where an implementation starts; the registry carries unchanged routes forward, replaces them when you say so, and keeps the matrix inspectable. Export Manifest v2 to review registered routes, lifecycle declarations, removals, and advisory migration metadata."
         />
         <div className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
           {features.map((f) => (
@@ -246,7 +246,7 @@ function Lifecycle() {
           <SectionHead
             eyebrow="Lifecycle"
             title="Deprecate and sunset versions over HTTP"
-            body="LifecycleMiddleware tells clients what’s coming. Deprecated versions get an RFC 9745 Deprecation header and an RFC 8594 Sunset header; once the sunset date passes, requests receive 410 Gone."
+            body="LifecycleMiddleware tells clients what’s coming. Deprecated versions get an RFC 9745 Deprecation header and an RFC 8594 Sunset header; once the sunset date passes, requests receive 410 Gone. Manifest v2 makes endpoint lifecycle and optional maintainer-authored migration guidance available to consumers without changing routing or response behavior."
           />
           <CodeBlock className="mt-8" code={snippets.lifecycle} title="settings.py" />
         </div>
@@ -271,8 +271,8 @@ function Tooling() {
       <div className="mx-auto max-w-6xl px-5">
         <SectionHead
           eyebrow="Reliability"
-          title="Know exactly what each version serves"
-          body="Versioning bugs are silent: a route disappears from v4 and nobody notices until a client breaks. These tools make the matrix visible and testable."
+          title="Inspect and validate your API contracts"
+          body="Versioning bugs are silent: a route disappears from v4 and nobody notices until a client breaks. Use the route-matrix tools for routing checks and `python manage.py export_api_manifest` to export the deterministic routing, lifecycle, and advisory migration contract as JSON."
         />
         <div className="mt-12 grid gap-6 lg:grid-cols-3">
           <ToolCard title="check_versions" body="Prints the route matrix grouped by logical endpoint and warns about gaps.">
