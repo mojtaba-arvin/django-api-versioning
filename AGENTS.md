@@ -1,4 +1,3 @@
-
 # Repository instructions
 
 Policy lives here; task procedures belong in skills and domain contracts in canonical docs.
@@ -62,4 +61,4 @@ Policy lives here; task procedures belong in skills and domain contracts in cano
 - Canonical skills live only in root `.agents/skills/`; Claude/Copilot adapters delegate there. Scoped `AGENTS.md` may add constraints but cannot redefine shared policy; do not create nested registries.
 - Each skill needs a distinct trigger, bounded responsibility, inputs, verification criteria, and stop conditions. Put detailed reference material behind on-demand links; deterministic repeated work belongs in scripts.
 
-Issue titles: CONTRIBUTING.md. GitHub ops: `.github/agent-capabilities.md` and `.github/agent-capability-status.md`; Gateway tasks: read-only `inspect`/`test`/`build`.
+Issue titles: `CONTRIBUTING.md`. Privileged GitHub ops: follow `.github/agent-capabilities.md`; load the Skill pinned by `.github/agent-gateway.json` / `.github/agent-gateway-skill.json` and use the Gateway Inbox, never task-v1.
