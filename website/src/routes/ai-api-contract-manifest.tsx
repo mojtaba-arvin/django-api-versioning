@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { site, canonicalUrl } from '../data/site'
 import { SiteFooter, SiteHeader } from '../components/Layout'
+import { ManifestMotionLoader } from '../components/ManifestMotionLoader'
 
 const COMMAND = 'python manage.py export_api_manifest'
 
@@ -154,6 +155,7 @@ function AiApiContractManifestPage() {
             </div>
           </div>
           <p className="mt-5 text-center text-xs text-mute">A deterministic projection of declared API information—not a runtime compatibility guarantee.</p>
+          <ManifestMotionLoader />
         </div>
       </section>
 
