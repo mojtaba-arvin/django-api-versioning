@@ -1,5 +1,7 @@
 name: Verify published PyPI release
 
+run-name: Verify published release ${{ inputs.manifest || 'release-manifests/v1.6.0.json' }} / ${{ inputs.gateway_request_id || github.run_id }}
+
 on:
   push:
     branches: [main]
@@ -13,7 +15,11 @@ on:
         description: Release manifest path to verify.
         type: string
         required: true
-        default: release-manifests/v1.5.0.json
+        default: release-manifests/v1.6.0.json
+      gateway_request_id:
+        description: Gateway request ID used for exact workflow-run correlation.
+        type: string
+        required: false
 
 permissions:
   actions: read
@@ -44,7 +50,7 @@ jobs:
         id: verify
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MANIFEST: ${{ github.event.inputs.manifest || 'release-manifests/v1.5.0.json' }}
+          MANIFEST: ${{ github.event.inputs.manifest || 'release-manifests/v1.6.0.json' }}
         run: >-
           python scripts/verify_pypi_release.py
           --manifest "$MANIFEST"
