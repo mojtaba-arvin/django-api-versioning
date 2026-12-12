@@ -12,6 +12,7 @@ on:
       - "django_api_versioning/**"
       - "tests/**"
       - "integration_test_project/**"
+  # Gateway dispatches pin every matrix checkout to the immutable release ref below.
   workflow_dispatch:
     inputs:
       source_ref:
