@@ -114,33 +114,6 @@ function AiApiContractManifestPage() {
 
       <section aria-label="Manifest flow illustration" className="border-b border-line bg-ink-2/40 py-12 sm:py-16">
         <div className="mx-auto max-w-6xl px-5">
-          <div className="mb-6 flex flex-wrap items-center justify-end gap-3">
-            <span className="font-mono text-xs text-mute">MANIFEST V2 · DETERMINISTIC JSON</span>
-          </div>
-          <div className="manifest-flow relative grid gap-5 md:grid-cols-[0.9fr_1.1fr] md:items-center">
-            <div className="manifest-core text-center">
-              <span className="font-mono text-xs uppercase tracking-[0.16em] text-leaf">One command</span>
-              <code className="my-4 flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#527b65] bg-[#030806] px-2 py-3 font-semibold text-[clamp(0.58rem,2.2vw,0.875rem)] text-[#f5f8f5]"><span className="text-[#8af0b9]">$</span><span>python manage.py export_api_manifest</span></code>
-              <div className="flex items-center justify-between border-t border-line pt-4">
-                <span className="font-mono text-xs text-mute">api-contract-manifest.json</span>
-                <span className="rounded-full bg-leaf/15 px-2.5 py-1 font-mono text-xs text-leaf-2">v2</span>
-              </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-1">
-              {[
-                ['API teams', 'Inspect routes and lifecycle'],
-                ['Consumers', 'Find changes and guidance'],
-                ['CI tooling', 'Validate machine-readable data'],
-                ['Platform teams', 'Build contract-aware workflows'],
-              ].map(([title, detail], i) => (
-                <div key={title} className="manifest-node manifest-audience">
-                  <span className="manifest-number">{String(i + 1).padStart(2, '0')}</span>
-                  <span><strong>{title}</strong><small>{detail}</small></span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <p className="mt-5 text-center text-xs text-mute">A deterministic projection of declared API information—not a runtime compatibility guarantee.</p>
           <ManifestMotionLoader />
         </div>
       </section>
