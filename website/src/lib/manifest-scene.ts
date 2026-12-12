@@ -42,20 +42,20 @@ export function phaseIndexAt(t: number): number {
 /* ------------------------------------------------------------------ */
 
 const C = {
-  bg: '#0a1711',
-  bgDeep: '#030806',
-  panel: '#10251b',
-  panel2: '#183a2a',
-  border: '#527b65',
-  ink: '#f5f8f5',
-  muted: '#c0d3c8',
-  dim: '#9bb5a6',
-  mint: '#8af0b9',
-  mintDeep: '#55b987',
-  amber: '#ffd36f',
-  coral: '#ff9a88',
-  key: '#e2f5eb',
-  str: '#ffe7b0',
+  bg: '#07110c',
+  bgDeep: '#020604',
+  panel: '#0d2117',
+  panel2: '#173a28',
+  border: '#6b9679',
+  ink: '#f8fcf9',
+  muted: '#d6e7dc',
+  dim: '#d5e8dc',
+  mint: '#91ffc1',
+  mintDeep: '#65d99b',
+  amber: '#ffdb78',
+  coral: '#ffad9d',
+  key: '#effff5',
+  str: '#ffe8ad',
 }
 
 const DISPLAY = '"Bricolage Grotesque", "Figtree", sans-serif'
@@ -684,27 +684,33 @@ export function drawScene(ctx: CanvasRenderingContext2D, rawT: number, format: S
     const cy = r.y + r.h / 2 + (1 - termA) * 10
     ctx.font = `500 16px ${MONO}`
     ctx.textBaseline = 'middle'
-    ctx.fillStyle = C.mint
-    ctx.fillText('$', r.x + 20, cy)
     const n = Math.floor(prog(t, 3.3, 4.6) * COMMAND.length)
     const typed = COMMAND.slice(0, n)
+    const promptWidth = ctx.measureText('$').width
+    const commandWidth = ctx.measureText(COMMAND).width
+    const groupWidth = promptWidth + 14 + commandWidth
+    const groupX = r.x + (r.w - groupWidth) / 2
+    const commandX = groupX + promptWidth + 14
+    ctx.fillStyle = C.mint
+    ctx.fillText('$', groupX, cy - 10)
     ctx.fillStyle = C.ink
-    ctx.fillText(typed, r.x + 42, cy - 12)
-    const cw = ctx.measureText(typed).width
+    ctx.fillText(typed, commandX, cy - 10)
+    const typedWidth = ctx.measureText(typed).width
     const typing = t < 4.75
     if (typing && Math.floor(t * 3) % 2 === 0) {
       ctx.fillStyle = C.mint
-      ctx.fillRect(r.x + 44 + cw, cy - 22, 9, 20)
+      ctx.fillRect(commandX + typedWidth + 2, cy - 20, 8, 18)
     }
     const doneA = easeOut(prog(t, 4.7, 5.0))
     if (doneA > 0) {
       alpha(ctx, doneA)
-      ctx.font = `500 13px ${MONO}`
+      ctx.font = `600 13px ${MONO}`
       const msg = 'manifest v2 · deterministic JSON'
       const mw = ctx.measureText(msg).width
+      const statusX = r.x + (r.w - mw) / 2
       ctx.fillStyle = C.mint
-      ctx.fillText(msg, r.x + r.w - 20 - mw, cy + 18)
-      check(ctx, r.x + r.w - 36 - mw, cy + 18, 8, C.mint)
+      ctx.fillText(msg, statusX, cy + 19)
+      check(ctx, statusX - 16, cy + 19, 7, C.mint)
     }
     ctx.textBaseline = 'alphabetic'
   }

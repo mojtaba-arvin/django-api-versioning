@@ -316,11 +316,11 @@ kbd {
 .ai-manifest .manifest-core {
   position: relative;
   z-index: 1;
-  border: 1px solid color-mix(in srgb, var(--color-leaf) 55%, var(--color-line));
+  border: 1px solid color-mix(in srgb, var(--color-leaf) 65%, var(--color-line));
   border-radius: 1.1rem;
-  background: var(--color-ink-3);
+  background: #07110c;
   padding: 1.25rem;
-  box-shadow: 0 0 3rem rgb(68 183 139 / 0.1);
+  box-shadow: 0 0 3rem rgb(68 183 139 / 0.14);
 }
 .ai-manifest .manifest-audience .manifest-number { background: rgb(68 183 139 / 0.12); }
 .ai-manifest .rise { animation: whats-rise 700ms cubic-bezier(.2,.7,.2,1) both; }

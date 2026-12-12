@@ -117,23 +117,10 @@ function AiApiContractManifestPage() {
           <div className="mb-6 flex flex-wrap items-center justify-end gap-3">
             <span className="font-mono text-xs text-mute">MANIFEST V2 · DETERMINISTIC JSON</span>
           </div>
-          <div className="manifest-flow relative grid gap-3 md:grid-cols-[1fr_1.15fr_1fr] md:items-center">
-            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-1">
-              {[
-                ['01', 'Registered routes', 'Versioned endpoint registry'],
-                ['02', 'Lifecycle declarations', 'Deprecation and sunset metadata'],
-                ['03', 'Removal boundaries', 'Explicitly removed endpoints'],
-                ['04', 'Migration guidance', 'Optional maintainer-authored advice'],
-              ].map(([n, title, detail]) => (
-                <div key={n} className="manifest-node">
-                  <span className="manifest-number">{n}</span>
-                  <span><strong>{title}</strong><small>{detail}</small></span>
-                </div>
-              ))}
-            </div>
-            <div className="manifest-core">
+          <div className="manifest-flow relative grid gap-5 md:grid-cols-[0.9fr_1.1fr] md:items-center">
+            <div className="manifest-core text-center">
               <span className="font-mono text-xs uppercase tracking-[0.16em] text-leaf">One command</span>
-              <code className="my-4 block rounded-lg bg-ink px-3 py-3 text-xs text-paper sm:text-sm">$ python manage.py export_api_manifest</code>
+              <code className="my-4 flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#527b65] bg-[#030806] px-2 py-3 font-semibold text-[clamp(0.58rem,2.2vw,0.875rem)] text-[#f5f8f5]"><span className="text-[#8af0b9]">$</span><span>python manage.py export_api_manifest</span></code>
               <div className="flex items-center justify-between border-t border-line pt-4">
                 <span className="font-mono text-xs text-mute">api-contract-manifest.json</span>
                 <span className="rounded-full bg-leaf/15 px-2.5 py-1 font-mono text-xs text-leaf-2">v2</span>
