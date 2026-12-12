@@ -686,13 +686,10 @@ export function drawScene(ctx: CanvasRenderingContext2D, rawT: number, format: S
     ctx.textBaseline = 'middle'
     const n = Math.floor(prog(t, 3.3, 4.6) * COMMAND.length)
     const typed = COMMAND.slice(0, n)
-    const promptWidth = ctx.measureText('$').width
-    const commandWidth = ctx.measureText(COMMAND).width
-    const groupWidth = promptWidth + 14 + commandWidth
-    const groupX = r.x + (r.w - groupWidth) / 2
-    const commandX = groupX + promptWidth + 14
+    const promptX = r.x + 24
+    const commandX = promptX + ctx.measureText(String.fromCharCode(36)).width + 14
     ctx.fillStyle = C.mint
-    ctx.fillText('$', groupX, cy - 10)
+    ctx.fillText(String.fromCharCode(36), promptX, cy - 10)
     ctx.fillStyle = C.ink
     ctx.fillText(typed, commandX, cy - 10)
     const typedWidth = ctx.measureText(typed).width
@@ -700,17 +697,6 @@ export function drawScene(ctx: CanvasRenderingContext2D, rawT: number, format: S
     if (typing && Math.floor(t * 3) % 2 === 0) {
       ctx.fillStyle = C.mint
       ctx.fillRect(commandX + typedWidth + 2, cy - 20, 8, 18)
-    }
-    const doneA = easeOut(prog(t, 4.7, 5.0))
-    if (doneA > 0) {
-      alpha(ctx, doneA)
-      ctx.font = `600 13px ${MONO}`
-      const msg = 'manifest v2 · deterministic JSON'
-      const mw = ctx.measureText(msg).width
-      const statusX = r.x + (r.w - mw) / 2
-      ctx.fillStyle = C.mint
-      ctx.fillText(msg, statusX, cy + 19)
-      check(ctx, statusX - 16, cy + 19, 7, C.mint)
     }
     ctx.textBaseline = 'alphabetic'
   }
