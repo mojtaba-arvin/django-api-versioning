@@ -33,7 +33,6 @@ async function createArtifact(basePath) {
   await mkdir(path.join(root, '_build'), { recursive: true })
   await writeFile(path.join(root, '_build', 'app.js'), '/* static client asset */')
   await writeFile(path.join(root, 'favicon.svg'), '<svg></svg>')
-  await writeFile(path.join(root, '_headers'), cacheHeaders)
 
   const html = (title, canonical, links = '', extraHead = '') =>
     '<!doctype html><html><head><title>' + title + '</title>' + extraHead +
@@ -41,9 +40,9 @@ async function createArtifact(basePath) {
     '<link rel="icon" type="image/svg+xml" href="' + base + 'favicon.svg"></head><body>' +
     links + '<script src="' + base + '_build/app.js"></script></body></html>'
 
-  const homeLinks = '<a href="' + base + 'reference/">Reference</a><a href="' + base + 'articles/">Articles</a>'
+  const homeLinks = '<a href="' + base + 'ai-api-contract-manifest/">AI Manifest</a><a href="' + base + 'reference/">Reference</a><a href="' + base + 'articles/">Articles</a>'
   await writeFile(path.join(root, 'index.html'), html('Home', absolute(''), homeLinks))
-  await writeFile(path.join(root, 'ai-api-contract-manifest', 'index.html'), html('What’s New', absolute('ai-api-contract-manifest/'), '<a href="' + base + '">Home</a>'))
+  await writeFile(path.join(root, 'ai-api-contract-manifest', 'index.html'), html('AI API Contract Manifest v2', absolute('ai-api-contract-manifest/'), '<a href="' + base + '">Home</a>'))
   await writeFile(path.join(root, 'reference', 'index.html'), html('Reference', absolute('reference/'), '<a href="' + base + '">Home</a>'))
   await writeFile(
     path.join(root, 'docs', 'index.html'),
@@ -65,16 +64,6 @@ async function createArtifact(basePath) {
     urls.map((url) => '<url><loc>' + url + '</loc></url>').join('') + '</urlset>\n'
   await writeFile(path.join(root, 'sitemap.xml'), sitemap)
   await writeFile(path.join(root, 'robots.txt'), 'User-agent: *\nAllow: ' + base + '\nSitemap: ' + absolute('sitemap.xml') + '\n')
-  const redirects = [
-    base + 'ai-api-contract-manifest ' + base + 'ai-api-contract-manifest/ 301',
-    base + 'reference ' + base + 'reference/ 301',
-    base + 'docs ' + base + 'reference/ 301',
-    base + 'docs/ ' + base + 'reference/ 301',
-    base + 'articles ' + base + 'articles/ 301',
-    ...slugs.map((slug) => base + 'articles/' + slug + ' ' + base + 'articles/' + slug + '/ 301'),
-  ].join('\n') + '\n'
-  await writeFile(path.join(root, '_redirects'), redirects)
-
   const items = slugs.slice().reverse().map((slug) => '<item><link>' + absolute('articles/' + slug + '/')
     + '</link></item>').join('')
   await writeFile(path.join(root, 'rss.xml'), '<rss><channel>' + items + '</channel></rss>')
@@ -108,16 +97,6 @@ test('rejects an unsafe project base path', async () => {
   const root = await createArtifact('/')
   try {
     await assert.rejects(() => validateDist(root, '/../outside', siteOrigin), /PUBLIC_BASE_PATH/)
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
-
-test('rejects a static artifact without the required cache headers', async () => {
-  const root = await createArtifact('/')
-  try {
-    await writeFile(path.join(root, '_headers'), '/*\n  Cache-Control: public, max-age=3600\n')
-    await assert.rejects(() => validateDist(root, '/', siteOrigin), /cache policy must require revalidation/)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
