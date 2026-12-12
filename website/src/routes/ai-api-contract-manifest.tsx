@@ -49,7 +49,7 @@ export const Route = createFileRoute('/ai-api-contract-manifest')({
     meta: [
       { title: 'AI API Contract Manifest v2 — django-api-versioning' },
       { property: 'og:title', content: 'AI API Contract Manifest v2 — django-api-versioning' },
-      { property: 'og:description', content: 'Discover API Contract Manifest v2: a deterministic, machine-readable view of API routes, lifecycle, removals, and migration guidance.' },
+      { property: 'og:description', content: 'Explore the AI-ready API Contract Manifest v2: a deterministic, machine-readable contract for API routes, version lifecycle, removals, and consumer migration guidance.' },
       {
         name: 'description',
         content:
@@ -87,7 +87,7 @@ function WhatsNewPage() {
               Release 1.6.0 · API Contract Manifest v2
             </p>
             <h1 className="font-display text-4xl font-bold leading-[1.04] tracking-tight text-balance sm:text-6xl">
-              Versioning, as a contract <span className="text-leaf">machines can read.</span>
+              AI API Contract Manifest <span className="text-leaf">v2.</span>
             </h1>
           </div>
           <div className="rise flex flex-col gap-5 [animation-delay:120ms]">
