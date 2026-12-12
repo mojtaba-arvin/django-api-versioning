@@ -1,4 +1,3 @@
-
 # Repository instructions
 
 Policy lives here; task procedures belong in skills and domain contracts in canonical docs.
@@ -63,3 +62,5 @@ Policy lives here; task procedures belong in skills and domain contracts in cano
 - Each skill needs a distinct trigger, bounded responsibility, inputs, verification criteria, and stop conditions. Put detailed reference material behind on-demand links; deterministic repeated work belongs in scripts.
 
 Issue titles: CONTRIBUTING.md. GitHub ops: `.github/agent-capabilities.md` and `.github/agent-capability-status.md`; Gateway tasks: read-only `inspect`/`test`/`build`.
+
+Before consequential GitHub operations, read `.github/agent-capabilities.md`, `.github/agent-gateway.json`, and `.github/agent-gateway-skill.json`; load the canonical Gateway Skill from the configured repository at the immutable ref in the lock. Route privileged operations only through the qualified Gateway Issue Inbox, never through task-v1.
