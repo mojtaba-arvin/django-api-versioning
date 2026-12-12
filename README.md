@@ -150,6 +150,50 @@ In a consuming project, keep imports of django_api_versioning in one project-own
 
 Since `1.3.0`, the package provides `assert_schema_snapshot()` alongside `assert_version_matrix()`. Generate and validate your OpenAPI document with your preferred schema tool, then compare it with a reviewed snapshot per API version. Pair exact snapshots with a semantic breaking-change tool such as oasdiff breaking when additive schema changes should be permitted. Continue to test business behavior, validation, authorization, and error bodies with real requests; schema comparison cannot prove semantic compatibility.
 
+
+## Agent-safe API evolution and migration guidance
+
+Since **1.6.0**, endpoint lifecycle declarations can include optional, maintainer-authored migration metadata:
+
+- `replacement_version`: an explicitly declared successor API version.
+- `migration_url`: an HTTPS migration guide URL or a safe relative documentation reference.
+- `migration_summary`: a short, maintainer-authored explanation (up to 500 characters).
+
+For decorator endpoints, use `set_endpoint_lifecycle()`:
+
+```python
+from django_api_versioning import endpoint, set_endpoint_lifecycle
+
+@endpoint("orders/", version=1, view_name="orders-list")
+def orders(request):
+    ...
+
+set_endpoint_lifecycle(
+    "orders/",
+    version=1,
+    methods=["GET"],
+    deprecated_at="2026-11-01T00:00:00Z",
+    sunset="2027-06-30",
+    replacement_version=2,
+    migration_url="docs/migrations/orders-v2.md",
+    migration_summary="Use the v2 order representation and send the new required fields.",
+)
+```
+
+For DRF ViewSets, declare the same fields with `VersionedRouter.set_lifecycle()`. A replacement must be explicit, greater than the deprecated version, and within the configured API version range. A deprecated endpoint may have no replacement; neither the package nor a consumer should infer one from a newer version or a similar route.
+
+Export the deterministic routing and lifecycle contract for review or automated consumers:
+
+```bash
+python manage.py export_api_manifest --output /tmp/api-contract-manifest.json
+```
+
+Version 1.6.0 exports **manifest format v2**, including the three optional migration fields. Manifest v1 remains a historical format. Validate the format and schema before consuming it. The metadata is advisory only: it does not change routing, redirect requests, remove endpoints, or prove semantic compatibility.
+
+The runnable [consumer migration example](https://github.com/mojtaba-arvin/django-api-versioning/tree/main/examples/consumer_migration) combines the manifest with one OpenAPI document per API version and explicit version selection. Its evaluator fails closed when an operation, contract, or explicitly declared successor is missing; it does not guess a replacement. Run it using the instructions in its [README](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/examples/consumer_migration/README.md).
+
+This is a protocol-neutral, artifact-based integration. **No MCP server, MCP runtime dependency, public metadata endpoint, or model-provider dependency is introduced.** See the [Agent-safe API evolution decision](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/docs/design/agent-safe-api-evolution.md) and [MCP adapter evaluation](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/docs/design/mcp-adapter-evaluation.md) for the architecture and documented no-go decision.
+
 ## Why use it with Django REST Framework?
 
 DRF already provides request-version identification and ViewSet route generation. Django API Versioning adds the missing connection between those capabilities: **mapping each concrete API version to the correct ViewSet implementation while inheriting unchanged routes independently**.
@@ -353,6 +397,9 @@ See [GOVERNANCE.md](https://github.com/mojtaba-arvin/django-api-versioning/blob/
 
 - [Django API Versioning documentation and interactive playground](https://mojtaba-arvin.github.io/django-api-versioning/) — overview, examples, lifecycle demonstration, and guides.
 - [Public API reference](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/docs/reference/index.md) — settings, decorators, routers, reverse, testing helpers, lifecycle, and management commands.
+- [API contract manifest v2](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/docs/reference/api-contract-manifest.md) — deterministic routing, lifecycle, and advisory migration metadata export.
+- [Agent-safe API evolution decision](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/docs/design/agent-safe-api-evolution.md) — protocol-neutral contract intelligence, migration metadata, and consumer guardrails.
+- [Consumer migration example](https://github.com/mojtaba-arvin/django-api-versioning/tree/main/examples/consumer_migration) — executable manifest/OpenAPI evaluation with explicit version selection and fail-closed behavior.
 - [Routing contract](https://github.com/mojtaba-arvin/django-api-versioning/blob/main/docs/reference/versioning-contract.md) — implementation-backed behavior and limitations.
 - [DRF integration guide](https://mojtaba-arvin.github.io/django-api-versioning/articles/013-drf-version-negotiation-vs-endpoint-registration/).
 - [Python and Django compatibility guide](https://mojtaba-arvin.github.io/django-api-versioning/articles/024-django-api-versioning-supported-django-python-versions/).
