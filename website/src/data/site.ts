@@ -24,4 +24,5 @@ export const nav = [
   { label: 'Quick start', href: `${import.meta.env.BASE_URL}#quick-start` },
   { label: 'Playground', href: `${import.meta.env.BASE_URL}#playground` },
   { label: 'Lifecycle', href: `${import.meta.env.BASE_URL}#lifecycle` },
+  { label: 'AI Manifest', href: `${import.meta.env.BASE_URL}ai-api-contract-manifest/` },
 ]
