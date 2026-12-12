@@ -18,7 +18,7 @@ function decodeFirstFrame(gif: Uint8Array) {
       continue
     }
     if (marker !== 0x2c) throw new Error('GIF image descriptor was not found.')
-    offset += 8
+    offset += 9
     const imagePacked = gif[offset - 1]
     if (imagePacked & 0x80) offset += 3 * (2 ** ((imagePacked & 0x07) + 1))
     const minimumCodeSize = gif[offset++]
