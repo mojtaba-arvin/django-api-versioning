@@ -48,6 +48,8 @@ export const Route = createFileRoute('/whats-new')({
   head: () => ({
     meta: [
       { title: 'What’s New in 1.6.0 — django-api-versioning' },
+      { property: 'og:title', content: 'What’s New in 1.6.0 — django-api-versioning' },
+      { property: 'og:description', content: 'Discover API Contract Manifest v2: a deterministic, machine-readable view of API routes, lifecycle, removals, and migration guidance.' },
       {
         name: 'description',
         content:
