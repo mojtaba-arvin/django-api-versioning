@@ -127,23 +127,13 @@ export async function validateDist(distRoot, basePath = '/', siteUrl = process.e
     'rss.xml',
     'sitemap.xml',
     'robots.txt',
-    '_redirects',
     'favicon.svg',
-    '_headers',
   ]
   const missing = []
   for (const relative of required) {
     if (!await exists(path.join(root, relative))) missing.push(relative)
   }
   if (missing.length) throw new Error('Missing required static output: ' + missing.join(', '))
-
-  const cacheHeaders = await readFile(path.join(root, '_headers'), 'utf8')
-  if (!/^\/\*\s*\r?\n\s+Cache-Control:\s*public,\s*max-age=0,\s*must-revalidate\s*$/m.test(cacheHeaders)) {
-    throw new Error('Static cache policy must require revalidation for HTML and unhashed public files')
-  }
-  if (!/^\/assets\/\*\s*\r?\n\s+Cache-Control:\s*public,\s*max-age=31536000,\s*immutable\s*$/m.test(cacheHeaders)) {
-    throw new Error('Static cache policy must mark Vite fingerprinted assets immutable for one year')
-  }
 
   const sourceFiles = (await readdir(canonicalArticles, { withFileTypes: true }))
     .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
@@ -193,7 +183,7 @@ export async function validateDist(distRoot, basePath = '/', siteUrl = process.e
     if (canonicalHref(html) !== expected) {
       throw new Error('Non-canonical or missing canonical URL in ' + file + '; expected ' + expected)
     }
-    if (html.includes('/_serverFn') || html.includes('/.netlify/functions')) {
+    if (html.includes('/_serverFn')) {
       throw new Error('Server-function endpoint reference found in prerendered HTML: ' + file)
     }
     if (!html.includes('favicon.svg')) throw new Error('Project favicon link missing from prerendered page: ' + file)
@@ -202,22 +192,6 @@ export async function validateDist(distRoot, basePath = '/', siteUrl = process.e
   const legacyDocs = await readFile(path.join(root, 'docs', 'index.html'), 'utf8')
   if (!legacyDocs.includes('http-equiv="refresh"') || !legacyDocs.includes('url=' + base + 'reference/')) {
     throw new Error('Legacy /docs/ page must provide a static redirect fallback to /reference/')
-  }
-
-  const redirectLines = (await readFile(path.join(root, '_redirects'), 'utf8')).trim().split(/\r?\n/)
-  const expectedRedirects = [
-    base + 'ai-api-contract-manifest ' + base + 'ai-api-contract-manifest/ 301',
-    base + 'reference ' + base + 'reference/ 301',
-    base + 'docs ' + base + 'reference/ 301',
-    base + 'docs/ ' + base + 'reference/ 301',
-    base + 'articles ' + base + 'articles/ 301',
-    ...expectedSlugs.map((slug) => {
-      const source = base + 'articles/' + encodeURIComponent(slug)
-      return source + ' ' + source + '/ 301'
-    }),
-  ]
-  if (JSON.stringify(redirectLines) !== JSON.stringify(expectedRedirects)) {
-    throw new Error('Static redirects do not match the canonical route policy')
   }
 
   const expectedUrls = [
@@ -256,7 +230,7 @@ export async function validateDist(distRoot, basePath = '/', siteUrl = process.e
   if (!favicon.includes('<svg') || !favicon.includes('</svg>')) throw new Error('Project favicon is not a valid SVG document')
 
   const forbidden = files.filter((file) =>
-    /(^|\/)(?:server|functions|\.netlify|_serverFn)(?:\/|$)/i.test(file),
+    /(^|\/)(?:server|functions|_serverFn)(?:\/|$)/i.test(file),
   )
   if (forbidden.length) throw new Error('Server/runtime artifacts found in static output: ' + forbidden.join(', '))
 
@@ -271,7 +245,7 @@ export async function validateDist(distRoot, basePath = '/', siteUrl = process.e
     basePath: base,
   }
   console.log('[static-dist] verified ' + summary.htmlPages + ' HTML pages, ' +
-    summary.articlePages + ' articles, canonical URLs, RSS, sitemap, redirects, cache headers, and local references at ' + summary.basePath)
+    summary.articlePages + ' articles, canonical URLs, RSS, sitemap, and local references at ' + summary.basePath)
   return summary
 }
 
