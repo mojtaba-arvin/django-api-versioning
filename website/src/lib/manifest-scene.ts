@@ -422,7 +422,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, l: Layout, t: number) {
   ctx.font = `800 38px ${DISPLAY}`
   ctx.fillStyle = C.ink
   ctx.textBaseline = 'alphabetic'
-  ctx.fillText('API Contract Manifest v2', x, 112)
+  ctx.fillText('Make API Evolution Agent-Ready', x, 112)
 
   // Phase steps (right aligned)
   const steps = PHASES.slice(0, 4)
