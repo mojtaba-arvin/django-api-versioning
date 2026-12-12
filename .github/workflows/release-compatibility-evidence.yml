@@ -14,6 +14,7 @@ on:
         required: true
         type: string
 
+ # This workflow intentionally validates an immutable release ref without changing its source fingerprint.
 permissions:
   contents: read
 
