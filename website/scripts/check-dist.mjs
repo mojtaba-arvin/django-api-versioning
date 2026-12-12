@@ -120,7 +120,7 @@ export async function validateDist(distRoot, basePath = '/', siteUrl = process.e
   const absolute = (pathname) => origin + base + pathname.replace(/^\/+/, '')
   const required = [
     'index.html',
-    'whats-new/index.html',
+    'ai-api-contract-manifest/index.html',
     'reference/index.html',
     'docs/index.html',
     'articles/index.html',
@@ -161,7 +161,7 @@ export async function validateDist(distRoot, basePath = '/', siteUrl = process.e
 
   const expectedCanonical = new Map([
     ['index.html', absolute('')],
-    ['whats-new/index.html', absolute('whats-new/')],
+    ['ai-api-contract-manifest/index.html', absolute('ai-api-contract-manifest/')],
     ['reference/index.html', absolute('reference/')],
     ['docs/index.html', absolute('reference/')],
     ['articles/index.html', absolute('articles/')],
@@ -206,7 +206,7 @@ export async function validateDist(distRoot, basePath = '/', siteUrl = process.e
 
   const redirectLines = (await readFile(path.join(root, '_redirects'), 'utf8')).trim().split(/\r?\n/)
   const expectedRedirects = [
-    base + 'whats-new ' + base + 'whats-new/ 301',
+    base + 'ai-api-contract-manifest ' + base + 'ai-api-contract-manifest/ 301',
     base + 'reference ' + base + 'reference/ 301',
     base + 'docs ' + base + 'reference/ 301',
     base + 'docs/ ' + base + 'reference/ 301',
@@ -222,7 +222,7 @@ export async function validateDist(distRoot, basePath = '/', siteUrl = process.e
 
   const expectedUrls = [
     absolute(''),
-    absolute('whats-new/'),
+    absolute('ai-api-contract-manifest/'),
     absolute('reference/'),
     absolute('articles/'),
     ...expectedSlugs.map((slug) => absolute('articles/' + encodeURIComponent(slug) + '/')),
