@@ -42,20 +42,20 @@ export function phaseIndexAt(t: number): number {
 /* ------------------------------------------------------------------ */
 
 const C = {
-  bg: '#10281f',
-  bgDeep: '#0b1f17',
-  panel: '#15342a',
-  panel2: '#1b4032',
-  border: '#2d5747',
-  ink: '#efe8d8',
-  muted: '#9db5a8',
-  dim: '#668a7b',
-  mint: '#6fd3a5',
-  mintDeep: '#2f7a5a',
-  amber: '#e5b766',
-  coral: '#e08467',
-  key: '#bfe0cf',
-  str: '#e9d6a8',
+  bg: '#0a1711',
+  bgDeep: '#030806',
+  panel: '#10251b',
+  panel2: '#183a2a',
+  border: '#527b65',
+  ink: '#f5f8f5',
+  muted: '#c0d3c8',
+  dim: '#9bb5a6',
+  mint: '#8af0b9',
+  mintDeep: '#55b987',
+  amber: '#ffd36f',
+  coral: '#ff9a88',
+  key: '#e2f5eb',
+  str: '#ffe7b0',
 }
 
 const DISPLAY = '"Bricolage Grotesque", "Figtree", sans-serif'
@@ -210,8 +210,8 @@ function getLayout(format: SceneFormat): Layout {
       Array.from({ length: 5 }, (_, i) => ({ x, y: 150 + i * 94, w: 200, h: 76 }))
     const sources = col(48)
     const audiences = col(1032)
-    const terminal = { x: 300, y: 150, w: 680, h: 56 }
-    const manifest = { x: 300, y: 222, w: 680, h: 380 }
+    const terminal = { x: 300, y: 150, w: 680, h: 76 }
+    const manifest = { x: 300, y: 242, w: 680, h: 380 }
     l = {
       W,
       H,
@@ -239,8 +239,8 @@ function getLayout(format: SceneFormat): Layout {
       Array.from({ length: 5 }, (_, i) => ({ x: 52 + i * 198, y, w: 184, h }))
     const sources = row(150, 76)
     const audiences = row(782, 84)
-    const terminal = { x: 52, y: 266, w: 976, h: 56 }
-    const manifest = { x: 52, y: 342, w: 976, h: 380 }
+    const terminal = { x: 52, y: 266, w: 976, h: 76 }
+    const manifest = { x: 52, y: 358, w: 976, h: 380 }
     l = {
       W,
       H,
@@ -689,12 +689,12 @@ export function drawScene(ctx: CanvasRenderingContext2D, rawT: number, format: S
     const n = Math.floor(prog(t, 3.3, 4.6) * COMMAND.length)
     const typed = COMMAND.slice(0, n)
     ctx.fillStyle = C.ink
-    ctx.fillText(typed, r.x + 42, cy)
+    ctx.fillText(typed, r.x + 42, cy - 12)
     const cw = ctx.measureText(typed).width
     const typing = t < 4.75
     if (typing && Math.floor(t * 3) % 2 === 0) {
       ctx.fillStyle = C.mint
-      ctx.fillRect(r.x + 44 + cw, cy - 10, 9, 20)
+      ctx.fillRect(r.x + 44 + cw, cy - 22, 9, 20)
     }
     const doneA = easeOut(prog(t, 4.7, 5.0))
     if (doneA > 0) {
@@ -703,8 +703,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, rawT: number, format: S
       const msg = 'manifest v2 · deterministic JSON'
       const mw = ctx.measureText(msg).width
       ctx.fillStyle = C.mint
-      ctx.fillText(msg, r.x + r.w - 20 - mw, cy)
-      check(ctx, r.x + r.w - 36 - mw, cy, 8, C.mint)
+      ctx.fillText(msg, r.x + r.w - 20 - mw, cy + 18)
+      check(ctx, r.x + r.w - 36 - mw, cy + 18, 8, C.mint)
     }
     ctx.textBaseline = 'alphabetic'
   }

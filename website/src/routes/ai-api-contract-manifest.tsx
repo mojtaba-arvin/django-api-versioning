@@ -114,8 +114,7 @@ function AiApiContractManifestPage() {
 
       <section aria-label="Manifest flow illustration" className="border-b border-line bg-ink-2/40 py-12 sm:py-16">
         <div className="mx-auto max-w-6xl px-5">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-            <p className="eyebrow">From application knowledge to a shared contract</p>
+          <div className="mb-6 flex flex-wrap items-center justify-end gap-3">
             <span className="font-mono text-xs text-mute">MANIFEST V2 · DETERMINISTIC JSON</span>
           </div>
           <div className="manifest-flow relative grid gap-3 md:grid-cols-[1fr_1.15fr_1fr] md:items-center">
