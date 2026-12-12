@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AiApiContractManifestRouteImport } from './routes/ai-api-contract-manifest'
 import { Route as DocsRouteImport } from './routes/docs'
 import { Route as ReferenceRouteImport } from './routes/reference'
 import { Route as ArticlesIndexRouteImport } from './routes/articles.index'
@@ -18,6 +19,11 @@ import { Route as ArticlesSlugRouteImport } from './routes/articles.$slug'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiApiContractManifestRoute = AiApiContractManifestRouteImport.update({
+  id: '/ai-api-contract-manifest',
+  path: '/ai-api-contract-manifest',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocsRoute = DocsRouteImport.update({
@@ -43,6 +49,7 @@ const ArticlesSlugRoute = ArticlesSlugRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/ai-api-contract-manifest': typeof AiApiContractManifestRoute
   '/docs': typeof DocsRoute
   '/reference': typeof ReferenceRoute
   '/articles/$slug': typeof ArticlesSlugRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/ai-api-contract-manifest': typeof AiApiContractManifestRoute
   '/docs': typeof DocsRoute
   '/reference': typeof ReferenceRoute
   '/articles/$slug': typeof ArticlesSlugRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/ai-api-contract-manifest': typeof AiApiContractManifestRoute
   '/docs': typeof DocsRoute
   '/reference': typeof ReferenceRoute
   '/articles/$slug': typeof ArticlesSlugRoute
@@ -65,14 +74,15 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/docs' | '/reference' | '/articles/$slug' | '/articles/'
+  fullPaths: '/' | '/ai-api-contract-manifest' | '/docs' | '/reference' | '/articles/$slug' | '/articles/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/docs' | '/reference' | '/articles/$slug' | '/articles'
-  id: '__root__' | '/' | '/docs' | '/reference' | '/articles/$slug' | '/articles/'
+  to: '/' | '/ai-api-contract-manifest' | '/docs' | '/reference' | '/articles/$slug' | '/articles'
+  id: '__root__' | '/' | '/ai-api-contract-manifest' | '/docs' | '/reference' | '/articles/$slug' | '/articles/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AiApiContractManifestRoute: typeof AiApiContractManifestRoute
   DocsRoute: typeof DocsRoute
   ReferenceRoute: typeof ReferenceRoute
   ArticlesSlugRoute: typeof ArticlesSlugRoute
@@ -86,6 +96,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-api-contract-manifest': {
+      id: '/ai-api-contract-manifest'
+      path: '/ai-api-contract-manifest'
+      fullPath: '/ai-api-contract-manifest'
+      preLoaderRoute: typeof AiApiContractManifestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs': {
@@ -121,6 +138,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AiApiContractManifestRoute: AiApiContractManifestRoute,
   DocsRoute: DocsRoute,
   ReferenceRoute: ReferenceRoute,
   ArticlesSlugRoute: ArticlesSlugRoute,
