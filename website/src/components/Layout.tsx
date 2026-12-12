@@ -59,7 +59,7 @@ export function SiteHeader() {
         className="flex items-center justify-center gap-8 border-t border-line/70 py-2 text-sm text-mute md:hidden"
       >
         <Link to="/reference/" className="hover:text-paper">Reference</Link>
-        <Link to="/whats-new/" className="hover:text-paper">What’s New</Link>
+        <Link to="/ai-api-contract-manifest/" className="hover:text-paper">AI Manifest</Link>
         <Link to="/articles/" className="hover:text-paper">Articles</Link>
       </nav>
     </header>
@@ -83,8 +83,8 @@ export function SiteFooter() {
           <Link to="/articles/" className="hover:text-paper">
             Articles
           </Link>
-          <Link to="/whats-new/" className="hover:text-paper">
-            What’s New
+          <Link to="/ai-api-contract-manifest/" className="hover:text-paper">
+            AI Manifest
           </Link>
           <a href={rssHref} className="hover:text-paper">
             RSS
