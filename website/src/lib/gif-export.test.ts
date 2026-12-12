@@ -61,7 +61,7 @@ function decodeFirstFrame(gif: Uint8Array) {
         continue
       }
       if (code === endCode) break
-      const entry = dictionary[code] ?? (code === nextCode && previous
+      const entry: number[] | undefined = dictionary[code] ?? (code === nextCode && previous
         ? [...previous, previous[0]]
         : undefined)
       if (!entry) throw new Error(`Invalid GIF LZW code: ${code}`)
