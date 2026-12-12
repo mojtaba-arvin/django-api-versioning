@@ -112,7 +112,7 @@ function AiApiContractManifestPage() {
         </div>
       </section>
 
-      <section aria-label="Manifest flow illustration" className="border-b border-line bg-ink-2/40 py-12 sm:py-16">
+      <section aria-label="API Contract Manifest animation" className="border-b border-line bg-ink-2/40 py-12 sm:py-16">
         <div className="mx-auto max-w-6xl px-5">
           <ManifestMotionLoader />
         </div>
