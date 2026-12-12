@@ -172,6 +172,10 @@ export async function validateDist(distRoot, basePath = '/', siteUrl = process.e
   }
 
   const files = await walkFiles(root)
+  const providerConfigFiles = files.filter((file) => ['_headers', '_redirects'].includes(path.posix.basename(file)))
+  if (providerConfigFiles.length) {
+    throw new Error('Host-specific configuration files are not part of the GitHub Pages artifact: ' + providerConfigFiles.join(', '))
+  }
   const htmlPages = files.filter((file) => file.endsWith('.html'))
   if (htmlPages.length !== expectedCanonical.size) {
     throw new Error('Unexpected prerendered HTML page count: expected ' + expectedCanonical.size + ', found ' + htmlPages.length)
