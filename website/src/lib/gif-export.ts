@@ -1,130 +1,109 @@
-export type GifFrame = Uint8ClampedArray
+import {
+  FORMATS,
+  POSTER_TIME,
+  SCENE_DURATION,
+  drawScene,
+  ensureSceneFonts,
+  type SceneFormat,
+} from './manifest-scene'
 
-const palette = (() => {
-  const colors = new Uint8Array(256 * 3)
-  for (let i = 0; i < 256; i += 1) {
-    colors[i * 3] = Math.round(((i >> 5) & 7) * 255 / 7)
-    colors[i * 3 + 1] = Math.round(((i >> 2) & 7) * 255 / 7)
-    colors[i * 3 + 2] = Math.round((i & 3) * 255 / 3)
-  }
-  return colors
-})()
-
-function quantize(frame: GifFrame): Uint8Array {
-  const pixels = new Uint8Array(frame.length / 4)
-  for (let source = 0, target = 0; source < frame.length; source += 4, target += 1) {
-    pixels[target] = ((frame[source] >> 5) << 5) | ((frame[source + 1] >> 5) << 2) | (frame[source + 2] >> 6)
-  }
-  return pixels
+export interface GifOptions {
+  format: SceneFormat
+  /** Output scale relative to the logical scene size (1 = 1280×720 / 1080×1080). */
+  scale: number
+  fps: number
+  onProgress?: (fraction: number) => void
+  signal?: AbortSignal
 }
 
-function lzw(indices: Uint8Array): Uint8Array {
-  const clear = 256
-  const end = 257
-  let codeSize = 9
-  let nextCode = 258
-  let dictionary = new Map<number, number>()
-  const bytes: number[] = []
-  let accumulator = 0
-  let bitCount = 0
+export interface GifResult {
+  blob: Blob
+  width: number
+  height: number
+  frames: number
+}
 
-  const emit = (code: number) => {
-    accumulator |= code << bitCount
-    bitCount += codeSize
-    while (bitCount >= 8) {
-      bytes.push(accumulator & 255)
-      accumulator >>>= 8
-      bitCount -= 8
+const tick = () => new Promise<void>((r) => setTimeout(r, 0))
+
+/**
+ * Renders the scene frame by frame and encodes a looping GIF entirely in the
+ * browser. Uses one shared palette (sampled across the timeline) so colors stay
+ * stable, and marks unchanged pixels transparent so static areas compress well.
+ * The loop starts on the finished diagram so the first frame works as a thumbnail.
+ */
+export async function exportSceneGif(opts: GifOptions): Promise<GifResult> {
+  const { GIFEncoder, quantize, applyPalette } = await import('gifenc')
+  await ensureSceneFonts()
+
+  const base = FORMATS[opts.format]
+  const width = Math.round(base.width * opts.scale)
+  const height = Math.round(base.height * opts.scale)
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) throw new Error('Canvas 2D is not available in this browser.')
+
+  const render = (t: number) => {
+    ctx.setTransform(opts.scale, 0, 0, opts.scale, 0, 0)
+    drawScene(ctx, t, opts.format)
+    return ctx.getImageData(0, 0, width, height).data
+  }
+
+  // GIF delays are stored in 1/100 s, so derive the real frame time from that.
+  const delayCs = Math.max(2, Math.round(100 / opts.fps))
+  const frameSec = delayCs / 100
+  const frames = Math.round(SCENE_DURATION / frameSec)
+
+  // 1) Shared palette from samples across every phase.
+  const sampleTimes = [1.6, 3.9, 6.2, 7.8, 9.8, 12.4, 14.6]
+  const stride = 3
+  const perSample = Math.ceil((width * height) / stride)
+  const pool = new Uint8Array(perSample * 4 * sampleTimes.length)
+  let o = 0
+  for (const st of sampleTimes) {
+    const px = render(st)
+    for (let p = 0; p < width * height; p += stride) {
+      const i = p * 4
+      pool[o++] = px[i]
+      pool[o++] = px[i + 1]
+      pool[o++] = px[i + 2]
+      pool[o++] = 255
     }
+    await tick()
   }
+  const palette = quantize(pool.subarray(0, o), 255)
+  const transparentIndex = palette.length
+  const gifPalette = [...palette, [255, 0, 255]]
 
-  emit(clear)
-  if (indices.length > 0) {
-    let prefix = indices[0]
-    for (let i = 1; i < indices.length; i += 1) {
-      const value = indices[i]
-      const key = (prefix << 8) | value
-      const found = dictionary.get(key)
-      if (found !== undefined) {
-        prefix = found
-        continue
-      }
+  // 2) Encode frames.
+  const enc = GIFEncoder()
+  let prev: Uint8Array | null = null
+  const diff = new Uint8Array(width * height)
 
-      emit(prefix)
-      if (nextCode < 4096) {
-        dictionary.set(key, nextCode)
-        nextCode += 1
-        // The decoder is one dictionary entry behind the encoder when it reads a code.
-        // Grow the code width only after the next entry crosses the current limit.
-        if (nextCode > (1 << codeSize) && codeSize < 12) codeSize += 1
-      } else {
-        emit(clear)
-        dictionary = new Map<number, number>()
-        codeSize = 9
-        nextCode = 258
+  for (let f = 0; f < frames; f++) {
+    if (opts.signal?.aborted) throw new DOMException('Export cancelled', 'AbortError')
+    const t = (POSTER_TIME + f * frameSec) % SCENE_DURATION
+    const index = applyPalette(render(t), palette)
+    if (!prev) {
+      enc.writeFrame(index, width, height, { palette: gifPalette, delay: delayCs * 10, repeat: 0 })
+    } else {
+      for (let p = 0; p < index.length; p++) {
+        diff[p] = index[p] === prev[p] ? transparentIndex : index[p]
       }
-      prefix = value
+      enc.writeFrame(diff, width, height, {
+        delay: delayCs * 10,
+        transparent: true,
+        transparentIndex,
+        dispose: 1,
+      })
     }
-    emit(prefix)
-  }
-  emit(end)
-  if (bitCount > 0) bytes.push(accumulator & 255)
-  return new Uint8Array(bytes)
-}
-
-function word(value: number): number[] {
-  return [value & 255, (value >> 8) & 255]
-}
-
-function subBlocks(data: Uint8Array): number[] {
-  const output: number[] = []
-  for (let offset = 0; offset < data.length; offset += 255) {
-    const chunk = data.subarray(offset, Math.min(offset + 255, data.length))
-    output.push(chunk.length, ...chunk)
-  }
-  output.push(0)
-  return output
-}
-
-export function encodeGif(
-  frames: GifFrame[],
-  width: number,
-  height: number,
-  delayMs = 100,
-): Uint8Array {
-  if (!frames.length) throw new Error('At least one GIF frame is required.')
-  if (width < 1 || height < 1 || width > 65535 || height > 65535) {
-    throw new Error('GIF dimensions must be between 1 and 65535 pixels.')
-  }
-  const expectedLength = width * height * 4
-  if (frames.some((frame) => frame.length !== expectedLength)) {
-    throw new Error('Every GIF frame must match the declared dimensions.')
+    prev = index
+    opts.onProgress?.((f + 1) / frames)
+    if (f % 2 === 1) await tick()
   }
 
-  const output: number[] = [
-    71, 73, 70, 56, 57, 97,
-    ...word(width), ...word(height),
-    0xf7, 0, 0,
-    ...palette,
-    0x21, 0xff, 0x0b,
-    78, 69, 84, 83, 67, 65, 80, 69, 50, 46, 48,
-    3, 1, 0, 0, 0,
-  ]
-  const delay = Math.max(2, Math.round(delayMs / 10))
-
-  for (const frame of frames) {
-    output.push(
-      0x21, 0xf9, 0x04, 0x00,
-      ...word(delay),
-      0x00, 0x00,
-      0x2c,
-      0, 0, 0, 0,
-      ...word(width), ...word(height),
-      0x00,
-      0x08,
-      ...subBlocks(lzw(quantize(frame))),
-    )
-  }
-  output.push(0x3b)
-  return new Uint8Array(output)
+  enc.finish()
+  const blob = new Blob([enc.bytes()], { type: 'image/gif' })
+  return { blob, width, height, frames }
 }
