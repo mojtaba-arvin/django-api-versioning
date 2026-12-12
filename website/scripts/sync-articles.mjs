@@ -141,6 +141,7 @@ const xml = [
 
 const sitemapUrls = [
   absolute(''),
+  absolute('whats-new/'),
   absolute('reference/'),
   absolute('articles/'),
   ...articles.map((article) => absolute('articles/' + encodeURIComponent(article.slug) + '/')),
@@ -161,6 +162,7 @@ const robots = [
 ].join('\n')
 
 const redirects = [
+  [basePath + 'whats-new', basePath + 'whats-new/'],
   [basePath + 'reference', basePath + 'reference/'],
   [basePath + 'docs', basePath + 'reference/'],
   [basePath + 'docs/', basePath + 'reference/'],

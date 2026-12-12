@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as WhatsNewRouteImport } from './routes/whats-new'
 import { Route as DocsRouteImport } from './routes/docs'
 import { Route as ReferenceRouteImport } from './routes/reference'
 import { Route as ArticlesIndexRouteImport } from './routes/articles.index'
@@ -18,6 +19,11 @@ import { Route as ArticlesSlugRouteImport } from './routes/articles.$slug'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WhatsNewRoute = WhatsNewRouteImport.update({
+  id: '/whats-new',
+  path: '/whats-new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocsRoute = DocsRouteImport.update({
@@ -43,6 +49,7 @@ const ArticlesSlugRoute = ArticlesSlugRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/whats-new': typeof WhatsNewRoute
   '/docs': typeof DocsRoute
   '/reference': typeof ReferenceRoute
   '/articles/$slug': typeof ArticlesSlugRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/whats-new': typeof WhatsNewRoute
   '/docs': typeof DocsRoute
   '/reference': typeof ReferenceRoute
   '/articles/$slug': typeof ArticlesSlugRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/whats-new': typeof WhatsNewRoute
   '/docs': typeof DocsRoute
   '/reference': typeof ReferenceRoute
   '/articles/$slug': typeof ArticlesSlugRoute
@@ -65,14 +74,15 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/docs' | '/reference' | '/articles/$slug' | '/articles/'
+  fullPaths: '/' | '/whats-new' | '/docs' | '/reference' | '/articles/$slug' | '/articles/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/docs' | '/reference' | '/articles/$slug' | '/articles'
-  id: '__root__' | '/' | '/docs' | '/reference' | '/articles/$slug' | '/articles/'
+  to: '/' | '/whats-new' | '/docs' | '/reference' | '/articles/$slug' | '/articles'
+  id: '__root__' | '/' | '/whats-new' | '/docs' | '/reference' | '/articles/$slug' | '/articles/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  WhatsNewRoute: typeof WhatsNewRoute
   DocsRoute: typeof DocsRoute
   ReferenceRoute: typeof ReferenceRoute
   ArticlesSlugRoute: typeof ArticlesSlugRoute
@@ -86,6 +96,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/whats-new': {
+      id: '/whats-new'
+      path: '/whats-new'
+      fullPath: '/whats-new'
+      preLoaderRoute: typeof WhatsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs': {
@@ -121,6 +138,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  WhatsNewRoute: WhatsNewRoute,
   DocsRoute: DocsRoute,
   ReferenceRoute: ReferenceRoute,
   ArticlesSlugRoute: ArticlesSlugRoute,

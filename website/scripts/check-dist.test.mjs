@@ -27,6 +27,7 @@ async function createArtifact(basePath) {
   const slugs = await canonicalSlugs()
   const absolute = (pathname) => siteOrigin + base + pathname
   await mkdir(path.join(root, 'reference'), { recursive: true })
+  await mkdir(path.join(root, 'whats-new'), { recursive: true })
   await mkdir(path.join(root, 'docs'), { recursive: true })
   await mkdir(path.join(root, 'articles'), { recursive: true })
   await mkdir(path.join(root, '_build'), { recursive: true })
@@ -42,6 +43,7 @@ async function createArtifact(basePath) {
 
   const homeLinks = '<a href="' + base + 'reference/">Reference</a><a href="' + base + 'articles/">Articles</a>'
   await writeFile(path.join(root, 'index.html'), html('Home', absolute(''), homeLinks))
+  await writeFile(path.join(root, 'whats-new', 'index.html'), html('What’s New', absolute('whats-new/'), '<a href="' + base + '">Home</a>'))
   await writeFile(path.join(root, 'reference', 'index.html'), html('Reference', absolute('reference/'), '<a href="' + base + '">Home</a>'))
   await writeFile(
     path.join(root, 'docs', 'index.html'),
@@ -58,12 +60,13 @@ async function createArtifact(basePath) {
     await writeFile(path.join(directory, 'index.html'), html(slug, absolute('articles/' + slug + '/'), '<a href="' + base + 'articles/">All articles</a>'))
   }
 
-  const urls = [absolute(''), absolute('reference/'), absolute('articles/'), ...slugs.map((slug) => absolute('articles/' + slug + '/'))]
+  const urls = [absolute(''), absolute('whats-new/'), absolute('reference/'), absolute('articles/'), ...slugs.map((slug) => absolute('articles/' + slug + '/'))]
   const sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset>' +
     urls.map((url) => '<url><loc>' + url + '</loc></url>').join('') + '</urlset>\n'
   await writeFile(path.join(root, 'sitemap.xml'), sitemap)
   await writeFile(path.join(root, 'robots.txt'), 'User-agent: *\nAllow: ' + base + '\nSitemap: ' + absolute('sitemap.xml') + '\n')
   const redirects = [
+    base + 'whats-new ' + base + 'whats-new/ 301',
     base + 'reference ' + base + 'reference/ 301',
     base + 'docs ' + base + 'reference/ 301',
     base + 'docs/ ' + base + 'reference/ 301',
@@ -84,7 +87,7 @@ test('validates a root-hosted artifact with canonical page URLs and discovery me
     const result = await validateDist(root, '/', siteOrigin)
     assert.equal(result.articlePages, (await canonicalSlugs()).length)
     assert.equal(result.basePath, '/')
-    assert.equal(result.canonicalUrls, result.articlePages + 3)
+    assert.equal(result.canonicalUrls, result.articlePages + 4)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

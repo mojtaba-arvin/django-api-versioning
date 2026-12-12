@@ -280,3 +280,54 @@ kbd {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* What's New page: layout-specific styling, using the existing site theme. */
+.whats-new .manifest-node {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.85rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.9rem;
+  background: var(--color-ink-2);
+  padding: 0.9rem 1rem;
+}
+.whats-new .manifest-number {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 0.55rem;
+  background: var(--color-ink-3);
+  color: var(--color-leaf-2);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+}
+.whats-new .manifest-node strong,
+.whats-new .manifest-node small { display: block; }
+.whats-new .manifest-node strong { font-size: 0.9rem; font-weight: 600; }
+.whats-new .manifest-node small {
+  margin-top: 0.15rem;
+  color: var(--color-mute);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.whats-new .manifest-core {
+  position: relative;
+  z-index: 1;
+  border: 1px solid color-mix(in srgb, var(--color-leaf) 55%, var(--color-line));
+  border-radius: 1.1rem;
+  background: var(--color-ink-3);
+  padding: 1.25rem;
+  box-shadow: 0 0 3rem rgb(68 183 139 / 0.1);
+}
+.whats-new .manifest-audience .manifest-number { background: rgb(68 183 139 / 0.12); }
+.whats-new .rise { animation: whats-rise 700ms cubic-bezier(.2,.7,.2,1) both; }
+@keyframes whats-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .whats-new .rise { animation: none; }
+}

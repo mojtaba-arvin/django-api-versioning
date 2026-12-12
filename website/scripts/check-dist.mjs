@@ -120,6 +120,7 @@ export async function validateDist(distRoot, basePath = '/', siteUrl = process.e
   const absolute = (pathname) => origin + base + pathname.replace(/^\/+/, '')
   const required = [
     'index.html',
+    'whats-new/index.html',
     'reference/index.html',
     'docs/index.html',
     'articles/index.html',
@@ -160,6 +161,7 @@ export async function validateDist(distRoot, basePath = '/', siteUrl = process.e
 
   const expectedCanonical = new Map([
     ['index.html', absolute('')],
+    ['whats-new/index.html', absolute('whats-new/')],
     ['reference/index.html', absolute('reference/')],
     ['docs/index.html', absolute('reference/')],
     ['articles/index.html', absolute('articles/')],
@@ -219,6 +221,7 @@ export async function validateDist(distRoot, basePath = '/', siteUrl = process.e
 
   const expectedUrls = [
     absolute(''),
+    absolute('whats-new/'),
     absolute('reference/'),
     absolute('articles/'),
     ...expectedSlugs.map((slug) => absolute('articles/' + encodeURIComponent(slug) + '/')),
