@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-13
+
+### Fixed
+
+- Use a release-tag-pinned absolute GIF URL in the README so PyPI can resolve the API contract manifest animation in its project description.
+
 ## [1.6.1] - 2026-12-12
 
 ### Documentation
