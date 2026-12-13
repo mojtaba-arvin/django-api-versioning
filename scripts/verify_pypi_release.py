@@ -81,12 +81,31 @@ def _validate_smoke_record(smoke: object) -> None:
         )
 
 
-def _validate_release_record(release: object) -> None:
+def _validate_release_record(release: object, tag: str) -> None:
     if not isinstance(release, dict) or not isinstance(release.get("id"), int):
         raise VerificationError("Manifest is missing the GitHub Release identity.")
     if not isinstance(release.get("published_at"), str) or not release["published_at"]:
         raise VerificationError(
             "Manifest is missing the GitHub Release publication timestamp."
+        )
+    if "name" in release:
+        name = release["name"]
+        legacy_exception = release.get("legacy_title_exception", False)
+        if not isinstance(name, str) or not name.strip():
+            raise VerificationError("GitHub Release name must be a non-empty string.")
+        if type(legacy_exception) is not bool:
+            raise VerificationError("legacy_title_exception must be a boolean.")
+        if name != tag and legacy_exception is not True:
+            raise VerificationError(
+                "GitHub Release title must match its tag unless a legacy exception is recorded."
+            )
+        if name == tag and legacy_exception is True:
+            raise VerificationError(
+                "A legacy title exception is only valid when the historical title differs from its tag."
+            )
+    elif "legacy_title_exception" in release:
+        raise VerificationError(
+            "legacy_title_exception requires an explicit GitHub Release name."
         )
 
 
@@ -143,7 +162,7 @@ def validate_manifest(manifest: object) -> dict:
         raise VerificationError("Manifest repository must be owner/name.")
     _validate_artifacts(manifest.get("artifacts"))
     _validate_smoke_record(manifest.get("smoke"))
-    _validate_release_record(manifest.get("github_release"))
+    _validate_release_record(manifest.get("github_release"), manifest["tag"])
     _validate_workflow_record(manifest.get("publish_workflow_run"))
     return manifest
 
@@ -213,6 +232,8 @@ def validate_github_release(manifest: dict, release: object) -> None:
         or release.get("tag_name") != manifest["tag"]
     ):
         raise VerificationError("GitHub Release identity does not match the manifest.")
+    if "name" in expected and release.get("name") != expected["name"]:
+        raise VerificationError("GitHub Release title does not match the manifest.")
     if release.get("draft") is not False or release.get("prerelease") is not False:
         raise VerificationError("GitHub Release is still a draft or prerelease.")
     if release.get("published_at") != expected.get("published_at"):

@@ -1,21 +1,18 @@
 name: Verify published PyPI release
 
-run-name: Verify published release ${{ inputs.manifest || 'release-manifests/v1.6.0.json' }} / ${{ inputs.gateway_request_id || github.run_id }}
+run-name: Verify published release ${{ github.event.inputs.manifest || github.sha }} / ${{ github.event.inputs.gateway_request_id || github.run_id }}
 
 on:
   push:
     branches: [main]
     paths:
       - "release-manifests/**"
-      - "scripts/verify_pypi_release.py"
-      - ".github/workflows/verify-published-release.yml"
   workflow_dispatch:
     inputs:
       manifest:
         description: Release manifest path to verify.
         type: string
         required: true
-        default: release-manifests/v1.6.0.json
       gateway_request_id:
         description: Gateway request ID used for exact workflow-run correlation.
         type: string
@@ -41,6 +38,33 @@ jobs:
           ref: ${{ github.event_name == 'push' && github.sha || github.ref }}
           persist-credentials: false
 
+      - name: Resolve release manifest
+        id: manifest
+        env:
+          REQUESTED_MANIFEST: ${{ github.event.inputs.manifest }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            mapfile -t manifests < <(
+              jq -r '[.commits[]? | (.added[]?, .modified[]?)] | map(select(startswith("release-manifests/") and endswith(".json"))) | unique[]' "$GITHUB_EVENT_PATH"
+            )
+            if [ "${#manifests[@]}" -ne 1 ]; then
+              echo "Expected exactly one changed release manifest; found ${#manifests[@]}." >&2
+              exit 1
+            fi
+            manifest="${manifests[0]}"
+          else
+            manifest="$REQUESTED_MANIFEST"
+          fi
+          case "$manifest" in
+            release-manifests/v*.json) ;;
+            *) echo "Invalid release manifest path: $manifest" >&2; exit 1 ;;
+          esac
+          if [ ! -f "$manifest" ]; then
+            echo "Release manifest not found: $manifest" >&2
+            exit 1
+          fi
+          printf 'path=%s\n' "$manifest" >> "$GITHUB_OUTPUT"
+
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -50,7 +74,7 @@ jobs:
         id: verify
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MANIFEST: ${{ github.event.inputs.manifest || 'release-manifests/v1.6.0.json' }}
+          MANIFEST: ${{ steps.manifest.outputs.path }}
         run: >-
           python scripts/verify_pypi_release.py
           --manifest "$MANIFEST"

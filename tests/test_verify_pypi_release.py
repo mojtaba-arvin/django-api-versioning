@@ -90,6 +90,20 @@ class PyPIMetadataTests(unittest.TestCase):
         with self.assertRaisesRegex(VerificationError, "DRF to remain absent"):
             validate_manifest(manifest)
 
+    def test_legacy_release_title_mismatch_requires_explicit_exception(self):
+        manifest = sample_manifest()
+        manifest["github_release"]["name"] = "django-api-versioning 1.5.0"
+        with self.assertRaisesRegex(VerificationError, "must match its tag"):
+            validate_manifest(manifest)
+        manifest["github_release"]["legacy_title_exception"] = True
+        self.assertEqual(
+            validate_manifest(manifest)["github_release"]["name"],
+            "django-api-versioning 1.5.0",
+        )
+        manifest["github_release"]["name"] = "v1.5.0"
+        with self.assertRaisesRegex(VerificationError, "only valid when"):
+            validate_manifest(manifest)
+
     def test_exact_pypi_version_files_and_digests_are_accepted(self):
         manifest = sample_manifest()
         urls = validate_pypi_payload(manifest, sample_pypi_payload(manifest))
@@ -148,6 +162,22 @@ class GitHubReleaseEvidenceTests(unittest.TestCase):
             "published_at": "2026-12-06T12:41:11Z",
         }
         with self.assertRaisesRegex(VerificationError, "draft or prerelease"):
+            validate_github_release(manifest, release)
+
+    def test_recorded_release_title_must_match_github(self):
+        manifest = sample_manifest()
+        manifest["github_release"]["name"] = "v1.5.0"
+        release = {
+            "id": 123,
+            "tag_name": "v1.5.0",
+            "name": "v1.5.0",
+            "draft": False,
+            "prerelease": False,
+            "published_at": "2026-12-06T12:41:11Z",
+        }
+        validate_github_release(manifest, release)
+        release["name"] = "django-api-versioning 1.5.0"
+        with self.assertRaisesRegex(VerificationError, "title does not match"):
             validate_github_release(manifest, release)
 
     def test_annotated_tag_must_point_to_the_recorded_commit(self):
