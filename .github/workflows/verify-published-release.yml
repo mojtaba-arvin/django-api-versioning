@@ -37,15 +37,21 @@ jobs:
         with:
           ref: ${{ github.event_name == 'push' && github.sha || github.ref }}
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Resolve release manifest
         id: manifest
         env:
           REQUESTED_MANIFEST: ${{ github.event.inputs.manifest }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            if [ -z "$PUSH_BEFORE" ] || [ "$PUSH_BEFORE" = "0000000000000000000000000000000000000000" ]; then
+              echo "Push event is missing a usable before SHA." >&2
+              exit 1
+            fi
             mapfile -t manifests < <(
-              jq -r '[.commits[]? | (.added[]?, .modified[]?)] | map(select(startswith("release-manifests/") and endswith(".json"))) | unique[]' "$GITHUB_EVENT_PATH"
+              git diff --name-only "$PUSH_BEFORE" "$GITHUB_SHA" -- 'release-manifests/*.json'
             )
             if [ "${#manifests[@]}" -ne 1 ]; then
               echo "Expected exactly one changed release manifest; found ${#manifests[@]}." >&2
@@ -63,6 +69,7 @@ jobs:
             echo "Release manifest not found: $manifest" >&2
             exit 1
           fi
+          echo "::notice::Verifying release manifest $manifest"
           printf 'path=%s\n' "$manifest" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python

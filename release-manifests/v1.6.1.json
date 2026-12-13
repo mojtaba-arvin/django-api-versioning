@@ -12,7 +12,8 @@
     "draft": false,
     "prerelease": false,
     "name": "django-api-versioning 1.6.1",
-    "legacy_title_exception": true
+    "legacy_title_exception": true,
+    "immutable": false
   },
   "publish_workflow_run": {
     "id": 48971030446,
