@@ -194,11 +194,21 @@ jobs:
           NOTES_FILE: ${{ runner.temp }}/release-notes.md
         run: |
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "GitHub Release $RELEASE_TAG already exists; leaving it unchanged."
+            existing_title="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json name --jq .name)"
+            if [ "$existing_title" != "$RELEASE_TAG" ]; then
+              echo "::warning::Existing release has a legacy title mismatch; preserving the published record."
+            else
+              echo "GitHub Release $RELEASE_TAG already exists; leaving it unchanged."
+            fi
           else
             gh release create "$RELEASE_TAG" \
               --repo "$GITHUB_REPOSITORY" \
               --verify-tag \
-              --title "django-api-versioning ${RELEASE_TAG#v}" \
+              --title "$RELEASE_TAG" \
               --notes-file "$NOTES_FILE"
+            actual_title="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json name --jq .name)"
+            if [ "$actual_title" != "$RELEASE_TAG" ]; then
+              echo "GitHub Release title does not match the immutable release tag." >&2
+              exit 1
+            fi
           fi
