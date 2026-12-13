@@ -153,7 +153,7 @@ Since `1.3.0`, the package provides `assert_schema_snapshot()` alongside `assert
 
 ## Agent-safe API evolution and migration guidance
 
-![Agent-ready API Contract Manifest v2](https://raw.githubusercontent.com/mojtaba-arvin/django-api-versioning/v1.6.2/docs/assets/agent-ready-api-contract-manifest-v2-1x1-hd.gif)
+![Agent-ready API Contract Manifest v2](https://raw.githubusercontent.com/mojtaba-arvin/django-api-versioning/a2e6f7da34f0118c41cd5f83a013d6318fef91ca/docs/assets/agent-ready-api-contract-manifest-v2-1x1-hd.gif)
 
 The manifest gives automated agents a deterministic, versioned view of endpoint routing, lifecycle, and explicitly declared migration guidance—without guessing replacements or changing runtime behavior.
 
