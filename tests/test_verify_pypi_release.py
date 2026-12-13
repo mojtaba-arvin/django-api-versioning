@@ -191,7 +191,9 @@ class GitHubReleaseEvidenceTests(unittest.TestCase):
             "published_at": "2026-12-06T12:41:11Z",
             "immutable": False,
         }
-        with self.assertRaisesRegex(VerificationError, "immutable state does not match"):
+        with self.assertRaisesRegex(
+            VerificationError, "immutable state does not match"
+        ):
             validate_github_release(manifest, release)
 
     def test_annotated_tag_must_point_to_the_recorded_commit(self):
