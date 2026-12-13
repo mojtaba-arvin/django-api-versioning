@@ -180,6 +180,22 @@ class GitHubReleaseEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(VerificationError, "title does not match"):
             validate_github_release(manifest, release)
 
+    def test_recorded_release_immutability_must_match_github(self):
+        manifest = sample_manifest()
+        manifest["github_release"]["immutable"] = True
+        release = {
+            "id": 123,
+            "tag_name": "v1.5.0",
+            "draft": False,
+            "prerelease": False,
+            "published_at": "2026-12-06T12:41:11Z",
+            "immutable": False,
+        }
+        with self.assertRaisesRegex(
+            VerificationError, "immutable state does not match"
+        ):
+            validate_github_release(manifest, release)
+
     def test_annotated_tag_must_point_to_the_recorded_commit(self):
         manifest = sample_manifest()
         ref = {"object": {"type": "tag", "sha": "d" * 40}}

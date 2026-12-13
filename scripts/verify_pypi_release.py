@@ -107,6 +107,8 @@ def _validate_release_record(release: object, tag: str) -> None:
         raise VerificationError(
             "legacy_title_exception requires an explicit GitHub Release name."
         )
+    if "immutable" in release and type(release["immutable"]) is not bool:
+        raise VerificationError("GitHub Release immutable flag must be a boolean.")
 
 
 def _validate_workflow_record(run: object) -> None:
@@ -234,6 +236,10 @@ def validate_github_release(manifest: dict, release: object) -> None:
         raise VerificationError("GitHub Release identity does not match the manifest.")
     if "name" in expected and release.get("name") != expected["name"]:
         raise VerificationError("GitHub Release title does not match the manifest.")
+    if "immutable" in expected and release.get("immutable") != expected["immutable"]:
+        raise VerificationError(
+            "GitHub Release immutable state does not match the manifest."
+        )
     if release.get("draft") is not False or release.get("prerelease") is not False:
         raise VerificationError("GitHub Release is still a draft or prerelease.")
     if release.get("published_at") != expected.get("published_at"):
