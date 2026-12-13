@@ -10,7 +10,9 @@
     "id": 479617707,
     "published_at": "2026-12-12T16:09:53Z",
     "draft": false,
-    "prerelease": false
+    "prerelease": false,
+    "name": "django-api-versioning 1.6.1",
+    "legacy_title_exception": true
   },
   "publish_workflow_run": {
     "id": 48971030446,
