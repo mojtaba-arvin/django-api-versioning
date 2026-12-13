@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "package": "django-api-versioning",
+  "version": "1.6.1",
+  "repository": "mojtaba-arvin/django-api-versioning",
+  "tag": "v1.6.1",
+  "tag_object_sha": "f61c9055e51ef7c0da88583a41ba5f777559a858",
+  "source_commit": "55e9cebf81588128b346811f3f5808811596d2ae",
+  "github_release": {
+    "id": 479617707,
+    "published_at": "2026-12-12T16:09:53Z",
+    "draft": false,
+    "prerelease": false
+  },
+  "publish_workflow_run": {
+    "id": 48971030446,
+    "workflow_id": 145527350,
+    "event": "push",
+    "status": "completed",
+    "conclusion": "success",
+    "head_branch": "v1.6.1",
+    "head_sha": "55e9cebf81588128b346811f3f5808811596d2ae"
+  },
+  "smoke": {
+    "django_version": "6.1.4",
+    "drf_absent": true
+  },
+  "artifacts": [
+    {
+      "kind": "wheel",
+      "filename": "django_api_versioning-1.6.1-py3-none-any.whl",
+      "sha256": "d42fd32a48f93fa477e454220f23c8d210583a2f4f29387d4212511d1d563222"
+    },
+    {
+      "kind": "sdist",
+      "filename": "django_api_versioning-1.6.1.tar.gz",
+      "sha256": "7cf7c0112724471e029948a227cba3159ba09d776861a045000f629184a75928"
+    }
+  ]
+}
