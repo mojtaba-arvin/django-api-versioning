@@ -376,9 +376,7 @@
         }
       },
       ".github/workflows/bootstrap-cancel-closed-pr-runs.yml": {
-        "owner": "bootstrap-managed",
-        "sha256": "237ee28f2bdcb281743c462bf3dac445e91727d436bfa67aa6ee42767056f1ef",
-        "source_path": ".github/workflows/bootstrap-cancel-closed-pr-runs.yml"
+        "owner": "repository-owned"
       },
       ".github/workflows/initialize-template.yml": {
         "owner": "repository-owned"
