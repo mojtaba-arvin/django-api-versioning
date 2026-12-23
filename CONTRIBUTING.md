@@ -211,7 +211,7 @@ The default workflow wait timeout is 60 minutes. Set `RELEASE_WAIT_TIMEOUT_SECON
 
 The lower-level `preflight`, `tag`, `finish`, `create`, and `status` actions remain available for diagnosis and legacy recovery, but the supported human release path is `make release`. GitHub Release creation is performed by `publish.yml` only after successful PyPI publication; do not manually create the Release during a normal release. New GitHub Release titles must equal the exact tag name; put product context in the release notes. Existing published Releases are not renamed retroactively. Every published package version must also have a matching `release-manifests/vX.Y.Z.json` record; the post-publication verifier selects the manifest changed by the release commit and verifies the exact PyPI version, wheel/sdist hashes, annotated tag, GitHub Release, and clean installs.
 
-For branch hygiene, `bash scripts/maintain.sh branches` reports safe deletion candidates without changing anything. Add `--apply` to delete only unprotected branches whose commits are already reachable from `main` and which have no open PR. Unmerged branches are always retained for manual review.
+The repository has `delete_branch_on_merge` enabled, so GitHub automatically deletes merged pull-request head branches. Do not delete a branch merely because its PR was closed: unmerged branches are retained for manual review until their changes are merged or explicitly dispositioned. For any remaining stale ref, use the configured Gateway GH-005 `rest.refs.delete` operation with the exact expected SHA and its default/protected-branch/open-PR preflight. Do not use a target-local workflow, `gh api`, or a local script to delete Git refs.
 
 ### Version policy
 

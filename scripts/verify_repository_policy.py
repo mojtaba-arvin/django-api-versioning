@@ -163,6 +163,26 @@ def _validate_github_release_permissions(errors: list[str]) -> None:
         errors.append("GitHub Release creation must not receive PyPI OIDC permissions")
 
 
+
+def _validate_branch_deletion_routing(errors: list[str]) -> None:
+    workflow = WORKFLOWS / "branch-cleanup.yml"
+    if workflow.exists():
+        errors.append(
+            "Branch ref deletion must use Gateway GH-005; "
+            "target-local branch cleanup workflows are prohibited"
+        )
+
+    capabilities = Path(".github/agent-capabilities.md")
+    if not capabilities.is_file():
+        errors.append("Missing .github/agent-capabilities.md branch-deletion contract")
+        return
+    content = capabilities.read_text(encoding="utf-8")
+    if "Gateway GH-005" not in content or "expected SHA" not in content:
+        errors.append(
+            "Branch deletion policy must require Gateway GH-005 and an exact expected SHA"
+        )
+
+
 def _validate_contents_write_grants(errors: list[str]) -> None:
     write_grants = []
     for workflow in sorted(WORKFLOWS.glob("*.yml")):
@@ -170,13 +190,12 @@ def _validate_contents_write_grants(errors: list[str]) -> None:
             if re.match(r"^\s*contents:\s*write\s*$", line):
                 write_grants.append((workflow.name, len(line) - len(line.lstrip())))
     expected = [
-        ("branch-cleanup.yml", 6),
         ("generate-evidence.yml", 6),
         ("publish.yml", 6),
     ]
     if write_grants != expected:
         errors.append(
-            "Only the isolated branch cleanup, evidence commit, and post-publication "
+            "Only the isolated evidence commit and post-publication "
             "GitHub Release jobs may grant contents: write"
         )
 
@@ -224,6 +243,7 @@ def validate() -> list[str]:
     _validate_pr_gate(errors)
     _validate_oidc_permissions(errors)
     _validate_workflow_permissions(errors)
+    _validate_branch_deletion_routing(errors)
     _validate_reusable_workflows(errors)
     return errors
 
