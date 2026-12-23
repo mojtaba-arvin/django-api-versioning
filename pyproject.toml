@@ -92,7 +92,7 @@ django_api_versioning = ["py.typed"]
 [tool.black]
 line-length = 88
 target-version = ["py310"]
-extend-exclude = '''(?x)(^|/)(\.agents/skills/issue-naming/scripts/check_issue_title\.py|scripts/github-repository-bootstrap/(actionlint_compat|configure_auto_merge|pending_actions|task_owner_authorization)\.py)
+extend-exclude = "(?x)(^|/)(\\.agents/skills/issue-naming/scripts/check_issue_title\\.py|scripts/github-repository-bootstrap/(actionlint_compat|configure_auto_merge|pending_actions|task_owner_authorization)\\.py)$"
 [tool.isort]
 profile = "black"
 
