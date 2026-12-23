@@ -163,7 +163,6 @@ def _validate_github_release_permissions(errors: list[str]) -> None:
         errors.append("GitHub Release creation must not receive PyPI OIDC permissions")
 
 
-
 def _validate_branch_deletion_routing(errors: list[str]) -> None:
     workflow = WORKFLOWS / "branch-cleanup.yml"
     if workflow.exists():
