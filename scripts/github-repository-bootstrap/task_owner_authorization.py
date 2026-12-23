@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Build an ephemeral Task-v1 policy overlay for a verified personal repository owner."""
-
 from __future__ import annotations
 
 import argparse
@@ -31,9 +30,7 @@ def authenticated_actor_id(
     else:
         actor_id = None
     if actor_id is None:
-        raise ValueError(
-            "authenticated task actor ID is missing or invalid for this event"
-        )
+        raise ValueError("authenticated task actor ID is missing or invalid for this event")
     return actor_id
 
 
@@ -61,11 +58,7 @@ def runtime_policy(
     result = copy.deepcopy(policy)
     if owner_type == "User":
         verified_owner_id = positive_id(owner_id)
-        if (
-            verified_owner_id is not None
-            and actor_id == verified_owner_id
-            and actor_id not in normalized
-        ):
+        if verified_owner_id is not None and actor_id == verified_owner_id and actor_id not in normalized:
             result["trusted_actor_ids"].append(actor_id)
     return result
 

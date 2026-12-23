@@ -34,9 +34,7 @@ def validate(title: str) -> list[str]:
         errors.append("title exceeds 100 characters")
     match = HEADER.fullmatch(title)
     if not match:
-        errors.append(
-            "title must use type(kebab-scope): lowercase action-oriented summary"
-        )
+        errors.append("title must use type(kebab-scope): lowercase action-oriented summary")
     else:
         summary = match.group("summary")
         if summary in VAGUE_SUMMARIES:
