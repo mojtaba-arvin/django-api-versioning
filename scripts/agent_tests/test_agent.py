@@ -78,6 +78,14 @@ class AgentToolingTests(unittest.TestCase):
     def test_workflow_security_policy_passes(self) -> None:
         self.assertEqual(verify_repository_policy.validate(), [])
 
+    def test_branch_ref_deletion_is_gateway_only(self) -> None:
+        self.assertFalse((ROOT / ".github/workflows/branch-cleanup.yml").exists())
+        capabilities = (ROOT / ".github/agent-capabilities.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("Gateway GH-005", capabilities)
+        self.assertIn("expected SHA", capabilities)
+
     def test_root_permissions_parser_is_bounded_and_exact(self) -> None:
         self.assertTrue(
             verify_repository_policy._has_root_contents_read(
