@@ -1102,43 +1102,43 @@
       "rulesets": "PRESERVE_EXISTING"
     },
     "observed": {
-      "status": "NOT_OBSERVED",
-      "observed_at": null,
+      "status": "OBSERVED",
+      "observed_at": "2026-12-25T17:55:12.580759Z",
       "settings": {
-        "allow_auto_merge": null,
-        "delete_branch_on_merge": null,
-        "allow_merge_commit": null,
-        "allow_rebase_merge": null,
-        "allow_squash_merge": null
+        "allow_auto_merge": true,
+        "delete_branch_on_merge": true,
+        "allow_merge_commit": false,
+        "allow_rebase_merge": true,
+        "allow_squash_merge": true
       },
-      "rulesets": "UNVERIFIED",
+      "rulesets": "PRESERVED",
       "evidence": {
-        "source_merged_pr_number": null,
-        "source_merge_sha": null,
-        "audit_request_id": null,
-        "audit_idempotency_key": null,
-        "manifest_blob_sha": null,
-        "target_repository_id": null,
-        "gateway_sha": null,
-        "rulesets_sha256": null,
-        "branch_protection_state": null
+        "source_merged_pr_number": 445,
+        "source_merge_sha": "798150d9446e762f5aa8af13e5e318e8c471da9c",
+        "audit_request_id": "djav-gh021-admin-audit-20261225-2148",
+        "audit_idempotency_key": "61de0d8774cdda0a4313525da6dba0ec0f80e2cc3e475871b950fe5b45a28eea",
+        "manifest_blob_sha": "d361c1aa53fc70a9fb2de4ce5852623a5e66316a",
+        "target_repository_id": 936558439,
+        "gateway_sha": "20b0d93c3376a9271f917ee533de07fd39a6eb8a",
+        "rulesets_sha256": "e5d878bc86f42aec4a8b97a03a4112d97c5ace73ce16358ec01c1eb1fcd8a272",
+        "branch_protection_state": "NOT_CONFIGURED"
       }
     },
     "reconciliation": {
-      "status": "NOT_REQUESTED",
+      "status": "APPLIED_VERIFIED",
       "gateway_operation": "GH-024",
-      "request_id": null,
-      "readback": "NOT_ATTEMPTED",
+      "request_id": "djav-gh024-enable-auto-merge-20261225-2138",
+      "readback": "MATCH",
       "terminal_evidence": {
-        "request_id": null,
-        "issue_number": null,
-        "terminal_status": null,
-        "run_url": null,
-        "result_url": null,
-        "result_sha256": null,
-        "readback_value": null,
-        "readback_at": null,
-        "authorization_issue_number": null
+        "request_id": "djav-gh024-enable-auto-merge-20261225-2138",
+        "issue_number": 16265,
+        "terminal_status": "ok",
+        "run_url": "https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/51823301547",
+        "result_url": "https://github.com/mojtaba-arvin/github-agent-gateway/issues/16265#issuecomment-8072525764",
+        "result_sha256": "6d9a04c22b34650b55ea8104486e34da27acb0bd75e6e99d43500d503979dd34",
+        "readback_value": true,
+        "readback_at": "2026-12-25T18:00:06.950596Z",
+        "authorization_issue_number": 16265
       }
     }
   }
