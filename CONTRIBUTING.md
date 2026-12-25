@@ -164,17 +164,17 @@ If `main` advances while a PR is open, do not disable strict status checks, bypa
 
 Branches are disposable task workspaces, not records of completed work:
 
-- **Merged PR:** GitHub's **Automatically delete head branches** setting removes the head branch. The agent must verify that it disappeared; if it remains, the cleanup workflow retries.
-- **Closed without merge:** the branch is not covered by GitHub's auto-delete setting. The branch-cleanup workflow deletes it automatically when no other open PR uses it.
+- **Merged PR:** GitHub's **Automatically delete head branches** setting (`delete_branch_on_merge=true`) removes the merged head branch. Verify that the remote branch disappeared after the merge.
+- **Closed without merge:** GitHub does not auto-delete the branch. Retain it until its changes are merged elsewhere or the task is explicitly dispositioned. The absence of an open PR is not deletion authorization.
 - **Open PR:** preserve its branch.
-- **No PR:** do not guess that the branch is disposable. Keep it until its owner/task is established; delete only after verifying it is stale and has no open PR or recovery purpose.
+- **No PR:** do not guess that the branch is disposable. Keep it until its task is established; delete only after verifying it is stale and has no recovery purpose.
 - **Fork PR:** never delete a branch in another repository.
 
-The `.github/workflows/branch-cleanup.yml` workflow runs when a PR closes, after every update to `main`, and on a weekly schedule. It also supports manual dispatch. It only deletes same-repository branches referenced by closed PRs, excludes `main`, and rechecks that no open PR uses the branch. Its cleanup job receives `contents: write`; no repository code is checked out or executed in that job.
+Explicit stale-ref deletion must use the configured Gateway GH-005 `rest.refs.delete` operation with the exact expected SHA. Gateway preflight checks the default/protected branch, active rulesets, and open-PR references. GitHub's delete-ref endpoint is non-atomic, so recheck the branch SHA and PR state immediately before submitting the request. Never use a target-local workflow, `gh api`, or a local script to delete Git refs.
 
-Agents must finish every task by checking the PR state and remote branch state. After merge or closure, verify deletion; if a branch remains and the workflow cannot delete it, report the exact permission or protection error and leave no silent cleanup TODO. Never ask the maintainer to delete a branch that the agent or workflow can safely remove. Do not keep long-lived audit, staging, integration, or release branches. A release branch exists only while its release PR is reviewed.
+Agents must finish every task by checking the PR state and remote branch state. After a merge, verify that GitHub removed the head branch. After an unmerged closure, retain the branch unless its changes have been preserved and a fresh Gateway GH-005 preflight authorizes deletion. If Gateway rejects the request or the branch has a recovery purpose, retain it and document the exact disposition; do not bypass the preflight. Do not keep long-lived audit, staging, integration, or release branches. A release branch exists only while its release PR is reviewed.
 
-Review Dependabot PRs promptly; merge useful dependency updates or close obsolete PRs. Their closed-PR branches are cleaned by the same workflow.
+Review Dependabot PRs promptly; merge useful dependency updates or close obsolete PRs. Merged Dependabot branches are removed by GitHub's auto-delete setting; closed unmerged branches remain until explicitly dispositioned through Gateway GH-005.
 
 ## Maintainer continuity
 
@@ -210,8 +210,6 @@ If the working tree is dirty, switching branches is not possible, or the require
 The default workflow wait timeout is 60 minutes. Set `RELEASE_WAIT_TIMEOUT_SECONDS` to override it; `RELEASE_POLL_INTERVAL_SECONDS` controls polling frequency. If the command is interrupted after pushing the tag, rerun `make release` to resume and verify the existing release rather than creating another tag.
 
 The lower-level `preflight`, `tag`, `finish`, `create`, and `status` actions remain available for diagnosis and legacy recovery, but the supported human release path is `make release`. GitHub Release creation is performed by `publish.yml` only after successful PyPI publication; do not manually create the Release during a normal release. New GitHub Release titles must equal the exact tag name; put product context in the release notes. Existing published Releases are not renamed retroactively. Every published package version must also have a matching `release-manifests/vX.Y.Z.json` record; the post-publication verifier selects the manifest changed by the release commit and verifies the exact PyPI version, wheel/sdist hashes, annotated tag, GitHub Release, and clean installs.
-
-The repository has `delete_branch_on_merge` enabled, so GitHub automatically deletes merged pull-request head branches. Do not delete a branch merely because its PR was closed: unmerged branches are retained for manual review until their changes are merged or explicitly dispositioned. For any remaining stale ref, use the configured Gateway GH-005 `rest.refs.delete` operation with the exact expected SHA and its default/protected-branch/open-PR preflight. Do not use a target-local workflow, `gh api`, or a local script to delete Git refs.
 
 ### Version policy
 
