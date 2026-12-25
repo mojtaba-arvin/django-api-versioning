@@ -31,7 +31,9 @@ def is_expected_queue_diagnostic(diagnostic: Any) -> bool:
 
 def partition_diagnostics(diagnostics: list[Any]) -> tuple[list[Any], list[Any]]:
     ignored = [item for item in diagnostics if is_expected_queue_diagnostic(item)]
-    unexpected = [item for item in diagnostics if not is_expected_queue_diagnostic(item)]
+    unexpected = [
+        item for item in diagnostics if not is_expected_queue_diagnostic(item)
+    ]
     return unexpected, ignored
 
 
@@ -44,7 +46,11 @@ def main() -> int:
         return 2
 
     if completed.stderr:
-        print(completed.stderr, file=sys.stderr, end="" if completed.stderr.endswith("\n") else "\n")
+        print(
+            completed.stderr,
+            file=sys.stderr,
+            end="" if completed.stderr.endswith("\n") else "\n",
+        )
         return completed.returncode or 2
     if completed.returncode not in (0, 1):
         print(f"actionlint exited with status {completed.returncode}", file=sys.stderr)
@@ -53,7 +59,9 @@ def main() -> int:
     try:
         diagnostics = json.loads(completed.stdout)
     except json.JSONDecodeError as exc:
-        print(f"actionlint did not return valid JSON diagnostics: {exc}", file=sys.stderr)
+        print(
+            f"actionlint did not return valid JSON diagnostics: {exc}", file=sys.stderr
+        )
         return 2
     if not isinstance(diagnostics, list):
         print("actionlint JSON output must be an array", file=sys.stderr)
@@ -64,7 +72,9 @@ def main() -> int:
         print(json.dumps(unexpected, indent=2), file=sys.stderr)
         return 1
     if completed.returncode == 1 and not ignored:
-        print("actionlint failed without a recognized queue diagnostic", file=sys.stderr)
+        print(
+            "actionlint failed without a recognized queue diagnostic", file=sys.stderr
+        )
         return 1
     if ignored:
         print(

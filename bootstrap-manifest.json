@@ -239,9 +239,7 @@
         "source_path": ".agents/skills/issue-naming/SKILL.md"
       },
       ".agents/skills/issue-naming/scripts/check_issue_title.py": {
-        "owner": "bootstrap-managed",
-        "sha256": "dc33c6d40e102516f767dce8eeaad8bf042a4049cfc839d07993088b5efd2285",
-        "source_path": ".agents/skills/issue-naming/scripts/check_issue_title.py"
+        "owner": "repository-owned"
       },
       ".agents/skills/prebuilt-image-external-acceptance/ACCEPTANCE-PLAN-TEMPLATE.md": {
         "owner": "bootstrap-managed",
@@ -516,17 +514,13 @@
         "owner": "repository-owned"
       },
       "scripts/github-repository-bootstrap/actionlint_compat.py": {
-        "owner": "bootstrap-managed",
-        "sha256": "bd91203c5dd5b502725495cdd6b014fac99099c9d3f511bae2e1e10e09399193",
-        "source_path": "scripts/github-repository-bootstrap/actionlint_compat.py"
+        "owner": "repository-owned"
       },
       "scripts/github-repository-bootstrap/bootstrap.sh": {
         "owner": "owner-managed"
       },
       "scripts/github-repository-bootstrap/configure_auto_merge.py": {
-        "owner": "bootstrap-managed",
-        "sha256": "2bf9ed9199b872368054cda6e5a9ef77bb3a275cdf0e5c8cf8bf1d2042603010",
-        "source_path": "scripts/github-repository-bootstrap/configure_auto_merge.py"
+        "owner": "repository-owned"
       },
       "scripts/github-repository-bootstrap/gateway_attestation.py": {
         "owner": "repository-owned"
@@ -541,14 +535,10 @@
         "owner": "repository-owned"
       },
       "scripts/github-repository-bootstrap/pending_actions.py": {
-        "owner": "bootstrap-managed",
-        "sha256": "997ad00faa2a8406fdd74196bbaf27c91371681171d69514c03aa5f02c6ed226",
-        "source_path": "scripts/github-repository-bootstrap/pending_actions.py"
+        "owner": "repository-owned"
       },
       "scripts/github-repository-bootstrap/task_owner_authorization.py": {
-        "owner": "bootstrap-managed",
-        "sha256": "0ab1f296d4556d77609117f499efcddb9cbe8f6869a75c343fb76722420bc6b0",
-        "source_path": "scripts/github-repository-bootstrap/task_owner_authorization.py"
+        "owner": "repository-owned"
       },
       "tests/": {
         "owner": "repository-owned"
