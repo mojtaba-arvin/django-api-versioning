@@ -796,7 +796,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "black", marker = "extra == 'dev'", specifier = ">=26.10.1" },
+    { name = "black", marker = "extra == 'dev'", specifier = "==26.10.1" },
     { name = "build", marker = "extra == 'dev'", specifier = ">=1.6.1" },
     { name = "django", specifier = ">=4.2" },
     { name = "djangorestframework", marker = "extra == 'dev'", specifier = ">=3.18" },
