@@ -42,7 +42,7 @@ This file records observed repository-specific availability. It does not change 
 | Add/remove Issue labels | `SUPPORTED_CONNECTOR_DIRECT` | The connected GitHub integration exposes add/remove Issue-label operations. Use existing labels and verify read-back. |
 | Create repository label definition | `AVAILABLE_VERIFIED` | Central Gateway GH-006 `rest.labels.create` completed against this repository through the Gateway Issue Inbox; the created label was read back from the target repository. No target-local label workflow or policy is used. |
 | Workflow dispatch | `AVAILABLE_VERIFIED_VIA_GATEWAY` | The direct connected integration does not expose workflow dispatch. Use central Gateway GH-001 with Actions: write on the exact target installation, an allowlisted workflow, and run correlation; dispatch acceptance is not workflow success. |
-| Branch deletion | `LIMITED_VIA_GATEWAY` | Central Gateway GH-005 checks expected SHA, default/protected status, active rulesets, and open-PR references. GitHub's delete-ref endpoint is non-atomic; never delete the default/protected branch or a branch used by an open PR. The local branch-cleanup workflow remains a separate closed-PR cleanup path. |
+| Branch deletion | `LIMITED_VIA_GATEWAY` | Explicit stale-ref deletion uses central Gateway GH-005 with an exact expected SHA and preflight for default/protected status, active rulesets, and open-PR references. GitHub auto-deletes merged PR heads through `delete_branch_on_merge=true`; unmerged closed-PR branches are retained until separately dispositioned. No target-local branch-ref deletion workflow exists. GitHub's delete-ref endpoint is non-atomic. |
 | PyPI/GitHub release | `RELEASE_BLOCKED_TAG_PROTECTION` | `make release` is a local interactive entry point and is not safe to invoke from task-v1. Existing `publish.yml` publishes only after a `v*` tag push. The active release-tag ruleset currently has a RepositoryRole bypass actor; the required independent `release-approval` Environment and separate Release App were not verified. The canonical privileged release template is not installed. No Agent release is enabled. |
 
 
@@ -63,7 +63,6 @@ This file records observed repository-specific availability. It does not change 
 ## Existing workflows retained
 
 - `.github/workflows/agent-tooling.yml`: existing validation workflow; `workflow_dispatch` is declared but cannot be dispatched through the current connected integration.
-- `.github/workflows/branch-cleanup.yml`: existing guarded closed-PR branch cleanup; no arbitrary delete operation is added.
 - `.github/workflows/publish.yml`: existing tag-triggered PyPI Trusted Publishing and GitHub Release path; unchanged.
 
 ## Security decision
