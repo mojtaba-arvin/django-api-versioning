@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Build and publish a compact pending-work index in one labeled GitHub Issue."""
+
 from __future__ import annotations
 
 import argparse
@@ -87,10 +88,16 @@ class GitHubHTTPError(SnapshotError):
         self.status = status
 
 
-def request_json(method: str, url: str, token: str, payload: dict[str, Any] | None = None) -> Any:
-    body = None if payload is None else json.dumps(payload, separators=(",", ":")).encode()
+def request_json(
+    method: str, url: str, token: str, payload: dict[str, Any] | None = None
+) -> Any:
+    body = (
+        None if payload is None else json.dumps(payload, separators=(",", ":")).encode()
+    )
     request = urllib.request.Request(
-        url, data=body, method=method,
+        url,
+        data=body,
+        method=method,
         headers={
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {token}",
@@ -107,15 +114,21 @@ def request_json(method: str, url: str, token: str, payload: dict[str, Any] | No
         message = f"GitHub API returned HTTP {exc.code}: {detail[:1000]}"
         raise GitHubHTTPError(exc.code, message) from exc
     except (urllib.error.URLError, TimeoutError) as exc:
-        raise SnapshotError(f"GitHub API request failed: {method} {url}: {exc}") from exc
+        raise SnapshotError(
+            f"GitHub API request failed: {method} {url}: {exc}"
+        ) from exc
     try:
         return json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise SnapshotError(f"GitHub API returned invalid JSON: {method} {url}") from exc
+        raise SnapshotError(
+            f"GitHub API returned invalid JSON: {method} {url}"
+        ) from exc
 
 
 def graphql(token: str, query: str, variables: dict[str, Any]) -> dict[str, Any]:
-    result = request_json("POST", f"{API}/graphql", token, {"query": query, "variables": variables})
+    result = request_json(
+        "POST", f"{API}/graphql", token, {"query": query, "variables": variables}
+    )
     if not isinstance(result, dict):
         raise SnapshotError("GraphQL returned a non-object response")
     if result.get("errors"):
@@ -136,7 +149,9 @@ def collect_connection(
     for _page in range(MAX_PAGES):
         repo = graphql(token, query, {"owner": owner, "name": name, "cursor": cursor})
         connection = repo.get(key)
-        if not isinstance(connection, dict) or not isinstance(connection.get("nodes"), list):
+        if not isinstance(connection, dict) or not isinstance(
+            connection.get("nodes"), list
+        ):
             raise SnapshotError(f"GraphQL response omitted {key} connection")
         nodes.extend(node for node in connection["nodes"] if isinstance(node, dict))
         info = connection.get("pageInfo")
@@ -168,12 +183,15 @@ def build_snapshot(
     try:
         reference_time = datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
     except (AttributeError, ValueError) as exc:
-        raise SnapshotError("Snapshot generation time must be an ISO-8601 timestamp") from exc
+        raise SnapshotError(
+            "Snapshot generation time must be an ISO-8601 timestamp"
+        ) from exc
     if reference_time.tzinfo is None or reference_time.utcoffset() is None:
         raise SnapshotError("Snapshot generation time must include a timezone")
 
     tracking_only_issue_numbers = {
-        issue.get("number") for issue in issues
+        issue.get("number")
+        for issue in issues
         if isinstance(issue.get("number"), int)
         and TRACKING_ONLY_MARKER in (issue.get("body") or "")
     }
@@ -182,14 +200,18 @@ def build_snapshot(
     for ref in refs:
         branch = ref.get("name")
         match = ISSUE_BRANCH.search(branch) if isinstance(branch, str) else None
-        oid = ((ref.get("target") or {}).get("oid"))
+        oid = (ref.get("target") or {}).get("oid")
         issue_number = int(match.group(1)) if match else None
         branch_record = {
             "name": branch,
             "sha": oid,
             "last_activity_at": (ref.get("target") or {}).get("committedDate"),
         }
-        if match and isinstance(oid, str) and issue_number in tracking_only_issue_numbers:
+        if (
+            match
+            and isinstance(oid, str)
+            and issue_number in tracking_only_issue_numbers
+        ):
             unlinked_branches.append(branch_record)
         elif match and isinstance(oid, str):
             branch_by_issue.setdefault(issue_number, []).append(branch_record)
@@ -205,7 +227,9 @@ def build_snapshot(
             or not isinstance(branch, str)
             or not isinstance(head_sha, str)
         ):
-            raise SnapshotError("An open PR is missing its number, head branch, or head SHA")
+            raise SnapshotError(
+                "An open PR is missing its number, head branch, or head SHA"
+            )
         closing_links = {
             item["number"]
             for item in ((pr.get("closingIssuesReferences") or {}).get("nodes") or [])
@@ -215,24 +239,28 @@ def build_snapshot(
         branch_issue = int(branch_match.group(1)) if branch_match else None
         if branch_issue in tracking_only_issue_numbers:
             branch_issue = None
-        linked = sorted(closing_links | ({branch_issue} if branch_issue is not None else set()))
+        linked = sorted(
+            closing_links | ({branch_issue} if branch_issue is not None else set())
+        )
         updated_at = pr.get("updatedAt")
         if not isinstance(updated_at, str):
             raise SnapshotError("An open PR is missing its updatedAt timestamp")
         for issue_number in linked:
             linked_by_issue.setdefault(issue_number, []).append(number)
-        normalized_prs.append({
-            "number": number,
-            "branch": branch,
-            "head_sha": head_sha,
-            "updated_at": updated_at,
-            "linked_issues": linked,
-            "link_conflict": (
-                branch_issue is not None
-                and bool(closing_links)
-                and branch_issue not in closing_links
-            ),
-        })
+        normalized_prs.append(
+            {
+                "number": number,
+                "branch": branch,
+                "head_sha": head_sha,
+                "updated_at": updated_at,
+                "linked_issues": linked,
+                "link_conflict": (
+                    branch_issue is not None
+                    and bool(closing_links)
+                    and branch_issue not in closing_links
+                ),
+            }
+        )
 
     active_issues = []
     for issue in issues:
@@ -240,16 +268,20 @@ def build_snapshot(
         if not isinstance(number, int):
             continue
         labels = {
-            item.get("name") for item in ((issue.get("labels") or {}).get("nodes") or [])
+            item.get("name")
+            for item in ((issue.get("labels") or {}).get("nodes") or [])
             if isinstance(item, dict)
         }
         if STATE_LABEL in labels or STATE_MARKER in (issue.get("body") or ""):
             continue
         assignees = [
-            item.get("login") for item in ((issue.get("assignees") or {}).get("nodes") or [])
+            item.get("login")
+            for item in ((issue.get("assignees") or {}).get("nodes") or [])
             if isinstance(item, dict) and isinstance(item.get("login"), str)
         ]
-        branches = sorted(branch_by_issue.get(number, []), key=lambda item: item["name"])
+        branches = sorted(
+            branch_by_issue.get(number, []), key=lambda item: item["name"]
+        )
         pull_numbers = sorted(linked_by_issue.get(number, []))
         issue_prs = [pr for pr in normalized_prs if number in pr["linked_issues"]]
         has_execution_artifact = bool(branches or pull_numbers)
@@ -258,7 +290,8 @@ def build_snapshot(
             continue
         if assignees or has_execution_artifact:
             activity = [
-                value for value in (
+                value
+                for value in (
                     [item.get("last_activity_at") for item in branches]
                     + [
                         pr.get("updated_at")
@@ -279,7 +312,8 @@ def build_snapshot(
             latest_activity = max(parsed_activity) if parsed_activity else None
             age_seconds = (
                 (reference_time - latest_activity).total_seconds()
-                if latest_activity is not None else None
+                if latest_activity is not None
+                else None
             )
             coverage_complete = all(coverage.values())
             if issue_state == "CLOSED" and has_execution_artifact:
@@ -298,7 +332,11 @@ def build_snapshot(
             has_conflicting_link = any(pr["link_conflict"] for pr in issue_prs)
             if not coverage_complete:
                 relationship_status = "unknown"
-            elif has_conflicting_link or len(execution_branches) > 1 or len(issue_prs) > 1:
+            elif (
+                has_conflicting_link
+                or len(execution_branches) > 1
+                or len(issue_prs) > 1
+            ):
                 relationship_status = "ambiguous"
             elif execution_branches or issue_prs:
                 relationship_status = "matched"
@@ -314,27 +352,29 @@ def build_snapshot(
             else:
                 claim_status = "unclaimed"
 
-            active_issues.append({
-                "number": number,
-                "task_identity": f"{repository.casefold()}#issue-{number}",
-                "claim_branch": canonical_issue_branch(number),
-                "claim_status": claim_status,
-                "status": status,
-                "relationship_status": relationship_status,
-                "last_activity_at": (
-                    latest_activity.isoformat().replace("+00:00", "Z")
-                    if latest_activity else None
-                ),
-                "branches": branches,
-                "pull_requests": pull_numbers,
-            })
+            active_issues.append(
+                {
+                    "number": number,
+                    "task_identity": f"{repository.casefold()}#issue-{number}",
+                    "claim_branch": canonical_issue_branch(number),
+                    "claim_status": claim_status,
+                    "status": status,
+                    "relationship_status": relationship_status,
+                    "last_activity_at": (
+                        latest_activity.isoformat().replace("+00:00", "Z")
+                        if latest_activity
+                        else None
+                    ),
+                    "branches": branches,
+                    "pull_requests": pull_numbers,
+                }
+            )
 
     normalized_prs.sort(key=lambda item: item["number"])
     active_issues.sort(key=lambda item: item["number"])
     required_coverage = {"pull_requests", "issues", "branches"}
-    if (
-        set(coverage) != required_coverage
-        or any(type(coverage[key]) is not bool for key in required_coverage)
+    if set(coverage) != required_coverage or any(
+        type(coverage[key]) is not bool for key in required_coverage
     ):
         raise SnapshotError("Collection coverage is incomplete or malformed")
     return {
@@ -354,11 +394,21 @@ def collect_current_state(
     owner, name = repository.split("/", 1)
     repo_data = graphql(token, REPO_QUERY, {"owner": owner, "name": name})
     prs, prs_complete = collect_connection(token, PR_QUERY, owner, name, "pullRequests")
-    issues, issues_complete = collect_connection(token, ISSUE_QUERY, owner, name, "issues")
+    issues, issues_complete = collect_connection(
+        token, ISSUE_QUERY, owner, name, "issues"
+    )
     refs, refs_complete = collect_connection(token, REF_QUERY, owner, name, "refs")
     snapshot = build_snapshot(
-        repository, repo_data, prs, issues, refs,
-        {"pull_requests": prs_complete, "issues": issues_complete, "branches": refs_complete},
+        repository,
+        repo_data,
+        prs,
+        issues,
+        refs,
+        {
+            "pull_requests": prs_complete,
+            "issues": issues_complete,
+            "branches": refs_complete,
+        },
         generated_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
     )
     return snapshot, issues
@@ -373,11 +423,16 @@ def ensure_state_label(repository: str, token: str) -> None:
         if exc.status != 404:
             raise
     try:
-        request_json("POST", f"{API}/repos/{repository}/labels", token, {
-            "name": STATE_LABEL,
-            "color": "6f42c1",
-            "description": "Machine-maintained Bootstrap pending-work index; not a project task.",
-        })
+        request_json(
+            "POST",
+            f"{API}/repos/{repository}/labels",
+            token,
+            {
+                "name": STATE_LABEL,
+                "color": "6f42c1",
+                "description": "Machine-maintained Bootstrap pending-work index; not a project task.",
+            },
+        )
     except GitHubHTTPError as exc:
         if exc.status != 422:
             raise
@@ -397,8 +452,10 @@ def publish_snapshot(
         )
 
     matches = [
-        issue for issue in issues
-        if issue.get("title") == STATE_ISSUE_TITLE or STATE_MARKER in (issue.get("body") or "")
+        issue
+        for issue in issues
+        if issue.get("title") == STATE_ISSUE_TITLE
+        or STATE_MARKER in (issue.get("body") or "")
     ]
     if len(matches) > 1:
         raise SnapshotError(
@@ -407,11 +464,16 @@ def publish_snapshot(
     ensure_state_label(repository, token)
 
     if not matches:
-        result = request_json("POST", f"{API}/repos/{repository}/issues", token, {
-            "title": STATE_ISSUE_TITLE,
-            "body": body,
-            "labels": [STATE_LABEL],
-        })
+        result = request_json(
+            "POST",
+            f"{API}/repos/{repository}/issues",
+            token,
+            {
+                "title": STATE_ISSUE_TITLE,
+                "body": body,
+                "labels": [STATE_LABEL],
+            },
+        )
         issue_number = result.get("number")
     else:
         current = matches[0]
@@ -420,7 +482,8 @@ def publish_snapshot(
             raise SnapshotError("Existing state Issue omitted its number")
         current_body = current.get("body") or ""
         labels = {
-            item.get("name") for item in ((current.get("labels") or {}).get("nodes") or [])
+            item.get("name")
+            for item in ((current.get("labels") or {}).get("nodes") or [])
             if isinstance(item, dict)
         }
         if STATE_MARKER not in current_body and (
@@ -430,9 +493,14 @@ def publish_snapshot(
                 "Reserved state identity is ambiguous; refusing to overwrite an unrelated Issue"
             )
         if STATE_LABEL not in labels:
-            request_json("POST", f"{API}/repos/{repository}/issues/{issue_number}/labels", token, {
-                "labels": [STATE_LABEL],
-            })
+            request_json(
+                "POST",
+                f"{API}/repos/{repository}/issues/{issue_number}/labels",
+                token,
+                {
+                    "labels": [STATE_LABEL],
+                },
+            )
         if (
             current_body != body
             or current.get("title") != STATE_ISSUE_TITLE
@@ -441,18 +509,24 @@ def publish_snapshot(
             patch = {"title": STATE_ISSUE_TITLE, "body": body}
             if str(current.get("state", "")).lower() != "open":
                 patch["state"] = "open"
-            request_json("PATCH", f"{API}/repos/{repository}/issues/{issue_number}", token, patch)
+            request_json(
+                "PATCH", f"{API}/repos/{repository}/issues/{issue_number}", token, patch
+            )
 
     if not isinstance(issue_number, int):
         raise SnapshotError("GitHub did not return the pending-work state Issue number")
-    read_back = request_json("GET", f"{API}/repos/{repository}/issues/{issue_number}", token)
+    read_back = request_json(
+        "GET", f"{API}/repos/{repository}/issues/{issue_number}", token
+    )
     labels = {
         item.get("name")
         for item in (read_back.get("labels") or [])
         if isinstance(item, dict)
     }
     if read_back.get("state") != "open" or read_back.get("title") != STATE_ISSUE_TITLE:
-        raise SnapshotError("Pending-work state Issue identity or open state failed read-back")
+        raise SnapshotError(
+            "Pending-work state Issue identity or open state failed read-back"
+        )
     if STATE_LABEL not in labels or read_back.get("body") != body:
         raise SnapshotError(
             "Pending-work state Issue label/body failed exact read-back verification"
@@ -473,15 +547,20 @@ def main() -> int:
     try:
         snapshot, issues = collect_current_state(repository, token)
         issue_number = publish_snapshot(repository, token, snapshot, issues)
-        print(json.dumps({
-            "status": "PUBLISHED_VERIFIED",
-            "repository": repository,
-            "state_issue_number": issue_number,
-            "state_label": STATE_LABEL,
-            "open_pull_requests": len(snapshot["open_pull_requests"]),
-            "active_issues": len(snapshot["active_issues"]),
-            "coverage": snapshot["coverage"],
-        }, sort_keys=True))
+        print(
+            json.dumps(
+                {
+                    "status": "PUBLISHED_VERIFIED",
+                    "repository": repository,
+                    "state_issue_number": issue_number,
+                    "state_label": STATE_LABEL,
+                    "open_pull_requests": len(snapshot["open_pull_requests"]),
+                    "active_issues": len(snapshot["active_issues"]),
+                    "coverage": snapshot["coverage"],
+                },
+                sort_keys=True,
+            )
+        )
         return 0
     except (SnapshotError, KeyError, ValueError, TypeError) as exc:
         print(f"pending-actions refresh failed: {exc}", file=sys.stderr)
