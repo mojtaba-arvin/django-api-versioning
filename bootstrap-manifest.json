@@ -554,6 +554,63 @@
       },
       "tests/": {
         "owner": "repository-owned"
+      },
+      ".claude/skills/actions-policy-blocker-remediation/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/bootstrap-adoption/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/branch-lifecycle/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/branch-policy-implementation/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/ci-optimization/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/cli-data-efficiency/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/commit-message-audit/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/data-enablement/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/dataset-readiness/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/engineering-evidence/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/engineering-standards/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/fast-code-review/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/github-operation-routing/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/issue-creation-decision/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/issue-naming/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/prebuilt-image-external-acceptance/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/project-execution-specification/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/repository-engineering-governance/SKILL.md": {
+        "owner": "repository-owned"
+      },
+      ".claude/skills/versioning-and-release-engineering/SKILL.md": {
+        "owner": "repository-owned"
       }
     }
   },
