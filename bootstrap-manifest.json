@@ -49,7 +49,7 @@
     "status": "ADOPTED_EXISTING_REPOSITORY",
     "source_repository": "mojtaba-arvin/github-repository-bootstrap",
     "source_commit": "f15d9003f51495a3998a972b7306a77f71852492",
-    "destination_base_sha": "12658ba31a5b694bb10772818de4488d1faccc9c"
+    "destination_base_sha": "59f44766b451e184786142c4700a4139c3fbe2d4"
   },
   "template_distribution": {
     "source": "existing-repository-adoption",
@@ -624,7 +624,7 @@
     "status": "APPLIED",
     "source_repository": "mojtaba-arvin/github-repository-bootstrap",
     "source_commit": "f15d9003f51495a3998a972b7306a77f71852492",
-    "destination_base_sha": "12658ba31a5b694bb10772818de4488d1faccc9c",
+    "destination_base_sha": "59f44766b451e184786142c4700a4139c3fbe2d4",
     "operations": [
       {
         "path": ".agents/skills/README.md",
